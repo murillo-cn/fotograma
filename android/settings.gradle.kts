@@ -25,9 +25,7 @@ dependencyResolutionManagement {
     }
 }
 
-// Provisions the JDK 17 toolchain the module asks for, rather than depending on
-// whichever JDK happens to be on the machine. Only JDK 25 is installed here, and
-// Gradle will not silently use it for a 17 target.
+// Baixa o JDK 17 pedido pelo módulo quando a máquina não tem.
 plugins {
     id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
 }

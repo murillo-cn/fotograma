@@ -52,12 +52,12 @@ class VideoEncoder(
             setInteger(MediaFormat.KEY_OPERATING_RATE, captureFps)
             setInteger(MediaFormat.KEY_PRIORITY, 0)
             setFloat(MediaFormat.KEY_I_FRAME_INTERVAL, 1f)
-            setInteger(MediaFormat.KEY_PREPEND_HEADER_TO_SYNC_FRAMES, 1)
+            // KEY_PREPEND_HEADER_TO_SYNC_FRAMES is left out: codecs without it refuse to start, and the PC adds the headers itself.
             setInteger(MediaFormat.KEY_MAX_B_FRAMES, 0)
             setInteger(MediaFormat.KEY_LATENCY, 1)
             if (captureFps > fps) setFloat(MediaFormat.KEY_MAX_FPS_TO_ENCODER, fps.toFloat())
             val modes = caps.encoderCapabilities
-            val mode = if (modes.isBitrateModeSupported(MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_CBR))
+            val mode = if (modes?.isBitrateModeSupported(MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_CBR) == true)
                 MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_CBR else MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_VBR
             setInteger(MediaFormat.KEY_BITRATE_MODE, mode)
             setInteger(MediaFormat.KEY_COLOR_STANDARD, if (hlg) MediaFormat.COLOR_STANDARD_BT2020 else MediaFormat.COLOR_STANDARD_BT709)
@@ -137,13 +137,15 @@ class VideoEncoder(
         fun pick(mime: String, width: Int, height: Int): MediaCodecInfo {
             val candidates = MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.filter { info ->
                 info.isEncoder && mime in info.supportedTypes.map { it.lowercase() } &&
-                    runCatching { info.getCapabilitiesForType(mime).videoCapabilities.isSizeSupported(width, height) }.getOrDefault(false)
+                    runCatching { info.getCapabilitiesForType(mime).videoCapabilities?.isSizeSupported(width, height) == true }.getOrDefault(false)
             }
             return candidates.firstOrNull { it.isHardwareAccelerated && !it.isSoftwareOnly }
                 ?: candidates.firstOrNull() ?: error("No $mime encoder for ${width}x$height")
         }
 
-        fun supports(codec: Codec, width: Int, height: Int) =
-            runCatching { pick(codec.mime, width, height).isHardwareAccelerated }.getOrDefault(false)
+        /** Without a hardware encoder, H.264 up to 720p still runs on the CPU. */
+        fun supports(codec: Codec, width: Int, height: Int) = runCatching {
+            pick(codec.mime, width, height).isHardwareAccelerated || codec == Codec.H264 && width * height <= 1280 * 720
+        }.getOrDefault(false)
     }
 }

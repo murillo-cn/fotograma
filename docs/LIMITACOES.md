@@ -1,0 +1,50 @@
+# Limitações reais
+
+## O que ainda não foi validado
+
+Esta versão foi construída sem acesso a Windows físico, GPU ou celulares.
+
+| Item | Situação |
+|---|---|
+| Motor, webcam de 64 e 32 bits, instalador | Testados no Wine, com celular simulado e leitura da webcam por DirectShow |
+| Interface | Testada no Chromium ligada ao motor. A janela do Tauri não foi aberta em Windows real |
+| Discord, Teams, Meet, Zoom e OBS | Não testados. Usam a mesma API DirectShow verificada com o ffmpeg |
+| GPU NVIDIA, decodificação por hardware, HEVC e 10 bits no PC | Não testados. Os shaders de 10 bits, HLG e Log foram conferidos com quadros sintéticos |
+| Gravação com cor | Não testada: o Wine não tem codificador. O erro é informado na tela |
+| App Android | Compilado, 11 testes unitários, e executado no emulador do Android 13 com câmera emulada: pareamento por QR (link) e por código, transmissão até a webcam, troca de lente e resolução, controles e reconexão. **Não testado em celular real**: HEVC, HLG, 60 fps e 4K, codificador de hardware, leitura do QR pela câmera e efeito óptico dos controles |
+| App iPhone | **Nunca compilado no Xcode nem executado.** A sintaxe foi verificada e o protocolo passou nos testes em Linux; AVFoundation, VideoToolbox e TLS só existem no macOS. Espere ajustes na primeira compilação |
+
+## Não implementado
+
+- Microfone do celular. Uma entrada de áudio virtual no Windows exige driver assinado pela Microsoft; hoje, use o microfone do PC.
+- Assinatura digital do instalador e atualização automática.
+- Mais de um celular ao mesmo tempo.
+
+## Windows
+
+- A webcam usa DirectShow. A câmera nativa do Windows e outros aplicativos da Microsoft Store não a enxergam.
+- Programas executados como administrador só veem a webcam depois de **Liberar no Windows**.
+- A saída da webcam é NV12 de 8 bits em Rec.709, o que os aplicativos de chamada aceitam. Os 10 bits servem para ter margem na cor e na gravação.
+- O instalador precisa de internet só se faltar o WebView2, já presente no Windows 11 e no 10 atualizado.
+- Gravar original e com cor ao mesmo tempo em 4K depende da GPU. Quadros descartados pela gravação aparecem na tela.
+
+## Android
+
+- Cada fabricante decide o que libera. ISO, obturador, Kelvin, foco manual, lentes e 60 fps aparecem desativados, com o motivo, quando o aparelho não entrega.
+- Teleobjetiva e ultrawide só aparecem quando o fabricante as expõe a outros aplicativos.
+- Kelvin e tint usam a API nativa do Android 16 ou a calibração do próprio sensor. Sem nenhuma das duas, ficam indisponíveis.
+- HLG de 10 bits exige Android 13 e hardware compatível. Nesse modo a prévia fica só no PC.
+- Não há Log nativo: o Android não tem API pública para isso, e o app não simula.
+- Temperatura é o nível informado pelo sistema, não graus.
+- USB exige depuração USB e `adb` no PC.
+
+## iPhone
+
+- O iOS suspende a câmera fora do primeiro plano: o app precisa ficar aberto.
+- Sem Mac, a instalação depende de Sideloadly ou AltStore, com validade de 7 dias em conta gratuita.
+- Não há descoberta automática na rede: use QR, endereço ou cabo.
+- Apple Log só nos modelos que o oferecem, com iOS 17. A estabilização óptica não é controlável.
+
+## Navegador
+
+- H.264 de 8 bits, sem ISO, obturador, Kelvin ou foco manual na maioria dos aparelhos. O certificado local gera um aviso na primeira vez.

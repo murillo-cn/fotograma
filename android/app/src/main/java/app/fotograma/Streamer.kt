@@ -449,7 +449,7 @@ object Streamer {
     private fun hello(): JSONObject {
         val st = _state.value
         val lens = st.lenses.first { it.key == st.settings.lens }
-        val codecs = Codec.entries.reversed().filter { VideoEncoder.supports(it, 1920, 1080) }.map { it.key }
+        val codecs = Codec.entries.reversed().filter { VideoEncoder.supports(it, st.settings.width, st.settings.height) }.map { it.key }
         return JSONObject()
             .put("device", "${Build.MANUFACTURER.replaceFirstChar(Char::uppercase)} ${Build.MODEL}").put("platform", "android").put("system", "Android ${Build.VERSION.RELEASE}")
             .put("address", localIpv4()?.let { "$it:${Protocol.PORT}" } ?: JSONObject.NULL)
@@ -461,7 +461,7 @@ object Streamer {
     private fun stateJson(): JSONObject {
         val st = _state.value
         val s = st.settings
-        val j = s.toJson().put("dropped", st.dropped).put("cameraFps", st.live.fps.toDouble()).put("throttled", st.throttled).put("error", st.error ?: JSONObject.NULL)
+        val j = s.toJson().put("dropped", st.dropped).put("cameraFps", st.live.fps.toDouble()).put("sentFps", st.sentFps.toDouble()).put("throttled", st.throttled).put("error", st.error ?: JSONObject.NULL)
         if (!s.manualExposure && st.live.iso > 0) j.put("iso", st.live.iso).put("shutterNs", st.live.shutterNs)
         if (!s.manualFocus) j.put("focus", st.live.focus.toDouble())
         val battery = appContext?.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
