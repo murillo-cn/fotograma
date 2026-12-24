@@ -40,18 +40,26 @@ static const wchar_t kPinName[] = L"Capture";
  * entry, so 1080p60 NV12 leads: it is what OBS handles natively, with no
  * colour conversion anywhere between the phone's encoder and OBS. RGB32 stays
  * for older apps that only speak RGB. Portrait sizes exist for vertical video. */
+/* RGB32 is zero: any other format is 4:2:0 with a full-size luma plane first. */
+enum Fmt { RGB32 = 0, NV12, I420 };
+
 struct Cap {
     UINT w, h, fps;
-    bool nv12;
+    Fmt fmt;
 };
 static const Cap kCaps[] = {
-    {1920, 1080, 60, true}, {1920, 1080, 30, true}, {1280, 720, 60, true},  {1280, 720, 30, true},
-    {3840, 2160, 30, true}, {1080, 1920, 60, true}, {1080, 1920, 30, true}, {1920, 1080, 30, false},
-    {1280, 720, 30, false},
+    {1920, 1080, 60, NV12}, {1920, 1080, 30, NV12}, {1280, 720, 60, NV12},  {1280, 720, 30, NV12},
+    {3840, 2160, 30, NV12}, {1080, 1920, 60, NV12}, {1080, 1920, 30, NV12},
+    /* Chromium ignores NV12 here, so browsers take I420. */
+    {1920, 1080, 60, I420}, {1920, 1080, 30, I420}, {1280, 720, 60, I420},  {1280, 720, 30, I420},
+    {3840, 2160, 30, I420}, {1080, 1920, 60, I420}, {1080, 1920, 30, I420},
+    {1920, 1080, 30, RGB32}, {1280, 720, 30, RGB32},
 };
 static const int kCapCount = (int)(sizeof(kCaps) / sizeof(kCaps[0]));
 
 static const DWORD FOURCC_NV12 = MAKEFOURCC('N', 'V', '1', '2');
+static const DWORD FOURCC_I420 = MAKEFOURCC('I', '4', '2', '0');
+static const GUID kSubtypeI420 = {0x30323449, 0x0000, 0x0010, {0x80, 0x00, 0x00, 0xAA, 0x00, 0x38, 0x9B, 0x71}};
 
 static HINSTANCE g_hInst = NULL;
 static LONG g_cLockedObjects = 0;
@@ -77,7 +85,7 @@ static void FreeMediaTypeContents(AM_MEDIA_TYPE* pmt) {
     }
 }
 
-static UINT FrameBytes(UINT w, UINT h, bool nv12) { return nv12 ? w * h * 3 / 2 : w * h * 4; }
+static UINT FrameBytes(UINT w, UINT h, Fmt fmt) { return fmt ? w * h * 3 / 2 : w * h * 4; }
 
 static bool SizeOk(UINT w, UINT h) {
     return w >= 2 && h >= 2 && w % 2 == 0 && h % 2 == 0 && w <= FOTOGRAMA_MAX_WIDTH &&
@@ -85,19 +93,20 @@ static bool SizeOk(UINT w, UINT h) {
 }
 
 /* Parses a media type we can produce. Out-params are optional. */
-static bool ParseFormat(const AM_MEDIA_TYPE* pmt, UINT* w, UINT* h, UINT* fps, bool* nv12) {
+static bool ParseFormat(const AM_MEDIA_TYPE* pmt, UINT* w, UINT* h, UINT* fps, Fmt* fmt) {
     if (!pmt) return false;
     if (pmt->majortype != MEDIATYPE_Video) return false;
     if (pmt->formattype != FORMAT_VideoInfo) return false;
     if (pmt->cbFormat < sizeof(VIDEOINFOHEADER) || !pmt->pbFormat) return false;
     const VIDEOINFOHEADER* vih = (const VIDEOINFOHEADER*)pmt->pbFormat;
     const BITMAPINFOHEADER& b = vih->bmiHeader;
-    bool isNv12;
-    if (pmt->subtype == MEDIASUBTYPE_NV12 && b.biCompression == FOURCC_NV12 && b.biBitCount == 12) isNv12 = true;
-    else if (pmt->subtype == MEDIASUBTYPE_RGB32 && b.biCompression == BI_RGB && b.biBitCount == 32) isNv12 = false;
+    Fmt found;
+    if (pmt->subtype == MEDIASUBTYPE_NV12 && b.biCompression == FOURCC_NV12 && b.biBitCount == 12) found = NV12;
+    else if (pmt->subtype == kSubtypeI420 && b.biCompression == FOURCC_I420 && b.biBitCount == 12) found = I420;
+    else if (pmt->subtype == MEDIASUBTYPE_RGB32 && b.biCompression == BI_RGB && b.biBitCount == 32) found = RGB32;
     else return false;
     if (b.biWidth <= 0 || b.biHeight == 0 || b.biPlanes != 1) return false;
-    if (isNv12 && b.biHeight < 0) return false; /* YUV is always top-down */
+    if (found && b.biHeight < 0) return false; /* YUV is always top-down */
     const UINT ww = (UINT)b.biWidth, hh = (UINT)abs(b.biHeight);
     if (!SizeOk(ww, hh)) return false;
     UINT f = vih->AvgTimePerFrame > 0 ? (UINT)((10000000LL + vih->AvgTimePerFrame / 2) / vih->AvgTimePerFrame) : 30;
@@ -106,19 +115,19 @@ static bool ParseFormat(const AM_MEDIA_TYPE* pmt, UINT* w, UINT* h, UINT* fps, b
     if (w) *w = ww;
     if (h) *h = hh;
     if (fps) *fps = f;
-    if (nv12) *nv12 = isNv12;
+    if (fmt) *fmt = found;
     return true;
 }
 
 static bool IsAcceptableFormat(const AM_MEDIA_TYPE* pmt) { return ParseFormat(pmt, NULL, NULL, NULL, NULL); }
 
-static void FillVideoInfoHeader(AM_MEDIA_TYPE* pmt, UINT w, UINT h, UINT fps, bool nv12) {
+static void FillVideoInfoHeader(AM_MEDIA_TYPE* pmt, UINT w, UINT h, UINT fps, Fmt fmt) {
     pmt->majortype = MEDIATYPE_Video;
-    pmt->subtype = nv12 ? MEDIASUBTYPE_NV12 : MEDIASUBTYPE_RGB32;
+    pmt->subtype = fmt == NV12 ? MEDIASUBTYPE_NV12 : fmt == I420 ? kSubtypeI420 : MEDIASUBTYPE_RGB32;
     pmt->formattype = FORMAT_VideoInfo;
     pmt->bFixedSizeSamples = TRUE;
     pmt->bTemporalCompression = FALSE;
-    pmt->lSampleSize = (ULONG)FrameBytes(w, h, nv12);
+    pmt->lSampleSize = (ULONG)FrameBytes(w, h, fmt);
     pmt->pUnk = NULL;
     pmt->cbFormat = sizeof(VIDEOINFOHEADER);
     pmt->pbFormat = (BYTE*)CoTaskMemAlloc(sizeof(VIDEOINFOHEADER));
@@ -127,7 +136,7 @@ static void FillVideoInfoHeader(AM_MEDIA_TYPE* pmt, UINT w, UINT h, UINT fps, bo
     VIDEOINFOHEADER* vih = (VIDEOINFOHEADER*)pmt->pbFormat;
     ZeroMemory(vih, sizeof(VIDEOINFOHEADER));
     vih->AvgTimePerFrame = 10000000LL / fps;
-    vih->dwBitRate = (DWORD)((UINT64)FrameBytes(w, h, nv12) * 8 * fps);
+    vih->dwBitRate = (DWORD)((UINT64)FrameBytes(w, h, fmt) * 8 * fps);
     vih->rcSource.right = w;
     vih->rcSource.bottom = h;
     vih->rcTarget = vih->rcSource;
@@ -135,13 +144,13 @@ static void FillVideoInfoHeader(AM_MEDIA_TYPE* pmt, UINT w, UINT h, UINT fps, bo
     BITMAPINFOHEADER* bih = &vih->bmiHeader;
     bih->biSize = sizeof(BITMAPINFOHEADER);
     bih->biWidth = (LONG)w;
-    /* RGB: negative height = top-down rows, like the shared memory. YUV
-     * formats are top-down by definition and must use a positive height. */
-    bih->biHeight = nv12 ? (LONG)h : -(LONG)h;
+    /* RGB goes bottom-up (positive height). Chromium always flips RGB32 and
+     * never looks at the sign, so top-down rows arrive upside down there. */
+    bih->biHeight = (LONG)h;
     bih->biPlanes = 1;
-    bih->biBitCount = nv12 ? 12 : 32;
-    bih->biCompression = nv12 ? FOURCC_NV12 : BI_RGB;
-    bih->biSizeImage = FrameBytes(w, h, nv12);
+    bih->biBitCount = fmt ? 12 : 32;
+    bih->biCompression = fmt == NV12 ? FOURCC_NV12 : fmt == I420 ? FOURCC_I420 : BI_RGB;
+    bih->biSizeImage = FrameBytes(w, h, fmt);
 }
 
 /* ------------------------------------------------------------------ */
@@ -151,8 +160,15 @@ static void FillVideoInfoHeader(AM_MEDIA_TYPE* pmt, UINT w, UINT h, UINT fps, bo
 /* Deliberately not black: a dark blue-grey tells you at a glance that the
  * filter is loaded and running, as opposed to the app having failed to open
  * the camera at all. */
-static void FillNoSignal(BYTE* dst, UINT w, UINT h, bool nv12) {
-    if (nv12) {
+static void FillNoSignal(BYTE* dst, UINT w, UINT h, Fmt fmt) {
+    if (fmt == I420) {
+        const size_t n = (size_t)w * h;
+        memset(dst, 30, n);
+        memset(dst + n, 136, n / 4);
+        memset(dst + n + n / 4, 124, n / 4);
+        return;
+    }
+    if (fmt == NV12) {
         memset(dst, 30, (size_t)w * h);
         BYTE* uv = dst + (size_t)w * h;
         for (size_t i = 0; i < (size_t)w * h / 2; i += 2) {
@@ -374,6 +390,7 @@ class FotogramaPin : public IPin, public IAMStreamConfig, public IKsPropertySet 
     /* Copies the newest frame into dst, fitted to the negotiated format. False
      * if there is nothing to show. */
     enum CopyResult { NONE, LIVE, BUSY };
+    void SplitChroma(BYTE* dst);
     CopyResult CopyLatestFrame(BYTE* dst, UINT32* index, INT64* ptsUs, UINT* fps);
     REFERENCE_TIME StreamTime();
 
@@ -387,7 +404,9 @@ class FotogramaPin : public IPin, public IAMStreamConfig, public IKsPropertySet 
     AM_MEDIA_TYPE m_mt; /* connection type; only valid while connected */
 
     UINT m_width, m_height, m_fps;
-    bool m_nv12;
+    Fmt m_fmt;
+    BYTE* m_chroma; /* interleaved chroma on its way to I420 planes */
+    size_t m_chromaBytes;
     bool m_bottomUp;
 
     HANDLE m_hMap;
@@ -561,7 +580,7 @@ STDMETHODIMP EnumMediaTypes::Next(ULONG cTypes, AM_MEDIA_TYPE** ppTypes,
         AM_MEDIA_TYPE* pmt = (AM_MEDIA_TYPE*)CoTaskMemAlloc(sizeof(AM_MEDIA_TYPE));
         if (!pmt) break;
         ZeroMemory(pmt, sizeof(AM_MEDIA_TYPE));
-        FillVideoInfoHeader(pmt, kCaps[m_pos].w, kCaps[m_pos].h, kCaps[m_pos].fps, kCaps[m_pos].nv12);
+        FillVideoInfoHeader(pmt, kCaps[m_pos].w, kCaps[m_pos].h, kCaps[m_pos].fps, kCaps[m_pos].fmt);
         if (!pmt->pbFormat) {
             CoTaskMemFree(pmt);
             break;
@@ -606,7 +625,9 @@ FotogramaPin::FotogramaPin(FotogramaFilter* pFilter, HRESULT* phr)
       m_width(kCaps[0].w),
       m_height(kCaps[0].h),
       m_fps(kCaps[0].fps),
-      m_nv12(kCaps[0].nv12),
+      m_fmt(kCaps[0].fmt),
+      m_chroma(NULL),
+      m_chromaBytes(0),
       m_bottomUp(false),
       m_hMap(NULL),
       m_pView(NULL),
@@ -630,6 +651,7 @@ FotogramaPin::~FotogramaPin() {
     Disconnect();
     CloseSharedMemory();
     if (m_hStop) CloseHandle(m_hStop);
+    free(m_chroma);
     FreeMediaTypeContents(&m_mt);
 }
 
@@ -673,14 +695,14 @@ STDMETHODIMP FotogramaPin::Connect(IPin* pReceivePin, const AM_MEDIA_TYPE* pmt) 
         memcpy(chosen.pbFormat, pmt->pbFormat, pmt->cbFormat);
         if (chosen.pUnk) chosen.pUnk->AddRef();
     } else {
-        FillVideoInfoHeader(&chosen, m_width, m_height, m_fps, m_nv12);
+        FillVideoInfoHeader(&chosen, m_width, m_height, m_fps, m_fmt);
         if (!chosen.pbFormat) return E_OUTOFMEMORY;
     }
 
     VIDEOINFOHEADER* vih = (VIDEOINFOHEADER*)chosen.pbFormat;
     UINT w = 0, h = 0, fps = 30;
-    bool nv12 = true;
-    if (!ParseFormat(&chosen, &w, &h, &fps, &nv12)) {
+    Fmt fmt = NV12;
+    if (!ParseFormat(&chosen, &w, &h, &fps, &fmt)) {
         FreeMediaTypeContents(&chosen);
         return VFW_E_TYPE_NOT_ACCEPTED;
     }
@@ -694,7 +716,7 @@ STDMETHODIMP FotogramaPin::Connect(IPin* pReceivePin, const AM_MEDIA_TYPE* pmt) 
 
     ALLOCATOR_PROPERTIES props, actual;
     props.cBuffers = 3;
-    props.cbBuffer = (long)FrameBytes(w, h, nv12);
+    props.cbBuffer = (long)FrameBytes(w, h, fmt);
     props.cbAlign = 1;
     props.cbPrefix = 0;
     hr = m_pAllocator->SetProperties(&props, &actual);
@@ -739,12 +761,12 @@ STDMETHODIMP FotogramaPin::Connect(IPin* pReceivePin, const AM_MEDIA_TYPE* pmt) 
 
     FreeMediaTypeContents(&m_mt);
     m_mt = chosen;
-    m_bottomUp = !nv12 && vih->bmiHeader.biHeight > 0;
+    m_bottomUp = !fmt && vih->bmiHeader.biHeight > 0;
 
     m_width = w;
     m_height = h;
     m_fps = fps;
-    m_nv12 = nv12;
+    m_fmt = fmt;
     m_pDownstream = pReceivePin;
     m_pDownstream->AddRef();
     return S_OK;
@@ -864,7 +886,7 @@ STDMETHODIMP FotogramaPin::SetFormat(AM_MEDIA_TYPE* pmt) {
     if (!IsAcceptableFormat(pmt)) return VFW_E_TYPE_NOT_ACCEPTED;
     if (m_pDownstream) return VFW_E_ALREADY_CONNECTED; /* must be set before Connect */
 
-    ParseFormat(pmt, &m_width, &m_height, &m_fps, &m_nv12);
+    ParseFormat(pmt, &m_width, &m_height, &m_fps, &m_fmt);
     return S_OK;
 }
 
@@ -873,7 +895,7 @@ STDMETHODIMP FotogramaPin::GetFormat(AM_MEDIA_TYPE** ppmt) {
     AM_MEDIA_TYPE* pmt = (AM_MEDIA_TYPE*)CoTaskMemAlloc(sizeof(AM_MEDIA_TYPE));
     if (!pmt) return E_OUTOFMEMORY;
     ZeroMemory(pmt, sizeof(*pmt));
-    FillVideoInfoHeader(pmt, m_width, m_height, m_fps, m_nv12);
+    FillVideoInfoHeader(pmt, m_width, m_height, m_fps, m_fmt);
     if (!pmt->pbFormat) {
         CoTaskMemFree(pmt);
         return E_OUTOFMEMORY;
@@ -900,7 +922,7 @@ STDMETHODIMP FotogramaPin::GetStreamCaps(int iIndex, AM_MEDIA_TYPE** ppmt,
     if (!pmt) return E_OUTOFMEMORY;
     ZeroMemory(pmt, sizeof(*pmt));
     const Cap& cap = kCaps[iIndex];
-    FillVideoInfoHeader(pmt, cap.w, cap.h, cap.fps, cap.nv12);
+    FillVideoInfoHeader(pmt, cap.w, cap.h, cap.fps, cap.fmt);
     if (!pmt->pbFormat) {
         CoTaskMemFree(pmt);
         *ppmt = NULL;
@@ -928,8 +950,8 @@ STDMETHODIMP FotogramaPin::GetStreamCaps(int iIndex, AM_MEDIA_TYPE** ppmt,
     caps->OutputGranularityY = 1;
     caps->MinFrameInterval = 10000000LL / cap.fps;
     caps->MaxFrameInterval = 10000000LL / cap.fps;
-    caps->MinBitsPerSecond = (LONG)((UINT64)FrameBytes(cap.w, cap.h, cap.nv12) * 8 * cap.fps / 4);
-    caps->MaxBitsPerSecond = (LONG)((UINT64)FrameBytes(cap.w, cap.h, cap.nv12) * 8 * cap.fps);
+    caps->MinBitsPerSecond = (LONG)((UINT64)FrameBytes(cap.w, cap.h, cap.fmt) * 8 * cap.fps / 4);
+    caps->MaxBitsPerSecond = (LONG)((UINT64)FrameBytes(cap.w, cap.h, cap.fmt) * 8 * cap.fps);
     return S_OK;
 }
 
@@ -992,6 +1014,23 @@ void FotogramaPin::CloseSharedMemory() {
 
 /* LIVE: copied. NONE: no signal. BUSY: the producer was writing; the caller
  * tries again instead of flashing "no signal" over a working picture. */
+/* NV12 → I420 in place: the chroma pairs become two planes. */
+void FotogramaPin::SplitChroma(BYTE* dst) {
+    const size_t luma = (size_t)m_width * m_height, n = luma / 4;
+    if (m_chromaBytes < n * 2) {
+        BYTE* p = (BYTE*)realloc(m_chroma, n * 2);
+        if (!p) return;
+        m_chroma = p;
+        m_chromaBytes = n * 2;
+    }
+    memcpy(m_chroma, dst + luma, n * 2);
+    BYTE *u = dst + luma, *v = u + n;
+    for (size_t i = 0; i < n; ++i) {
+        u[i] = m_chroma[i * 2];
+        v[i] = m_chroma[i * 2 + 1];
+    }
+}
+
 FotogramaPin::CopyResult FotogramaPin::CopyLatestFrame(BYTE* dst, UINT32* index, INT64* ptsUs, UINT* fps) {
     if (!m_pView) return NONE;
     const FotogramaHeader* hdr = (const FotogramaHeader*)m_pView;
@@ -1016,7 +1055,10 @@ FotogramaPin::CopyResult FotogramaPin::CopyLatestFrame(BYTE* dst, UINT32* index,
         MemoryBarrier();
         if (hdr->frameIndex != before) continue; /* header changed while being read */
         const BYTE* src = m_pView + FOTOGRAMA_BUF_OFFSET(which);
-        if (m_nv12) ScaleNv12(src, w, h, dst, m_width, m_height);
+        if (m_fmt) {
+            ScaleNv12(src, w, h, dst, m_width, m_height);
+            if (m_fmt == I420) SplitChroma(dst);
+        }
         else Nv12ToRgb32(src, w, h, dst, m_width, m_height, m_bottomUp);
         MemoryBarrier();
         /* before + 1: the producer started the next picture, which goes to the
@@ -1130,7 +1172,7 @@ bool FotogramaPin::DeliverOneFrame() {
         if (!live) {
             /* An app handed no frames at all sits on a black preview and looks
              * hung, which is a worse answer than "no signal". */
-            FillNoSignal(dst, m_width, m_height, m_nv12);
+            FillNoSignal(dst, m_width, m_height, m_fmt);
             m_haveBase = false;
         }
         m_lastIndex = live ? index : 0;
@@ -1153,7 +1195,7 @@ bool FotogramaPin::DeliverOneFrame() {
         m_rtLast = start;
         REFERENCE_TIME stop = start + 10000000LL / (fps ? fps : 30);
 
-        pSample->SetActualDataLength((long)FrameBytes(m_width, m_height, m_nv12));
+        pSample->SetActualDataLength((long)FrameBytes(m_width, m_height, m_fmt));
         pSample->SetSyncPoint(TRUE);
         pSample->SetPreroll(FALSE);
         pSample->SetTime(&start, &stop);

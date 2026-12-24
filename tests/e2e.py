@@ -20,9 +20,9 @@ def wait(kind, t=20, ok=lambda e: True):
         time.sleep(.05)
     return None
 def last(kind): return next((e for e in call("snapshot")["events"] if e["event"] == kind), None)
-def capture(size="1280x720", frames=30):
+def capture(size="1280x720", frames=30, pix=None):
     t = time.time()
-    r = subprocess.run(RUN+[FF, "-hide_banner", "-loglevel", "error", "-f", "dshow", "-video_size", size, "-i", "video=Fotograma", "-frames:v", str(frames), "-pix_fmt", "rgb24", "-f", "rawvideo", "-"], capture_output=True, timeout=40)
+    r = subprocess.run(RUN+[FF, "-hide_banner", "-loglevel", "error", "-f", "dshow", "-video_size", size, *(["-pixel_format", pix] if pix else []), "-i", "video=Fotograma", "-frames:v", str(frames), "-pix_fmt", "rgb24", "-f", "rawvideo", "-"], capture_output=True, timeout=40)
     w, h = map(int, size.split("x")); d = r.stdout; k = len(d)//(w*h*3)
     if not k: return None, 0, r.stderr.decode(errors="replace")[-400:]
     global flashes; o = (int(.2*h)*w+int(.2*w))*3; dark = [like(d[i*w*h*3+o:][:3], (8,16,31), 6) for i in range(k)]
@@ -38,11 +38,14 @@ try:
     for _ in range(100):
         try: call("snapshot"); break
         except OSError: time.sleep(.2)
+    call("look", grade={}, framing={})
     a = wait("approve"); true("aparelho novo pede autorização no PC", a is not None, a and a["code"])
     px, k, _ = capture(frames=5); true("sem autorização a webcam não mostra o celular", px is None or not like(px(*Q[0]), R))
-    call("approve", ok=True); c = wait("connected"); true("conecta", bool(c), c and c["via"])
+    call("approve", ok=True); c = wait("connected"); true("conecta", bool(c), c and c["via"]); call("look", grade={}, framing={})  # o aparelho traz o ajuste salvo
     call("previewSize", w=320, h=180); wait("stats", 20); time.sleep(1)  # a primeira imagem espera os shaders
     px, k, dt = capture(); true("webcam entrega quadros ao ffmpeg/dshow", k == 30, dt)
+    for f, alvo in ("yuv420p", "I420, o do Chrome"), ("bgr0", "RGB"):
+        q, _, _ = capture(frames=5, pix=f); true(f"cores e orientação em {alvo}", q and all(like(q(*p), c) for p, c in zip(Q, [R,G,B,W])), q and [q(*p) for p in Q])
     true("cores e orientação corretas na webcam", px and all(like(px(*p), c) for p, c in zip(Q, [R,G,B,W])), px and [px(*p) for p in Q])
     s = wait("stats", 5) and wait("stats", 5); print("     ", {k: s[k] for k in s if k not in ("event", "stream")}); soft = last("gpu")["software"]; print("      sem GPU: fps apenas informado", s["fps"]) if soft else true("fps efetivo ~30", 27 <= s["fps"] <= 32, s["fps"]); true("latência medida pelo relógio do celular", s["latencyMs"] is not None and s["latencyMs"] < 300, s["latencyMs"])
     call("look", grade={"saturation": 0}); time.sleep(.6); px, _, _ = capture(frames=8); p = px(*Q[0]); true("cor aplicada na webcam", max(p)-min(p) < 12, p)

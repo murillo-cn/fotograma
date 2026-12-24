@@ -9,7 +9,7 @@
   import Pairing from "./lib/Pairing.svelte";
 
   let ev = $state({}), grade = $state.raw(NEUTRAL), framing = $state.raw(NEUTRAL_FRAME), monitor = $state.raw({ compare: null, lutOnPreview: true, lutOnOutput: true });
-  let presets = $state([]), luts = $state([]), ui = $state(UI), tab = $state("color"), pairing = $state(false), notice = $state(null), approve = $state(null), code = $state(null), testing = $state(false);
+  let presets = $state([]), luts = $state([]), lutPacks = $state.raw([]), ui = $state(UI), tab = $state("color"), pairing = $state(false), notice = $state(null), approve = $state(null), code = $state(null), testing = $state(false);
   let applied = $state(null), saving = $state(null), recording = $state(null), recordDir = $state(""), recMenu = $state(false), saved = $state(null), live = $state(false), cam = $state({}), clock = $state(0);
   let canvas, stage, box = $state({ w: 0, h: 0 }), pic = $state({ w: 16, h: 9 }), scopes = $state([]);
   const hello = $derived(ev.hello?.data), stats = $derived(ev.stats), stream = $derived(stats?.stream ?? ev.decoder?.stream), connected = $derived(ev.connected);
@@ -73,7 +73,7 @@
     (async () => {
       await listen(onEvent);
       const s = await call("snapshot"); s.events.forEach(onEvent);
-      ({ grade, framing, monitor } = s.look); ({ presets, luts, recordDir } = s); ui = { ...UI, ...s.ui }; if (s.recording != null) recording = Date.now() - s.recording * 1000;
+      ({ grade, framing, monitor } = s.look); ({ presets, luts, recordDir } = s); lutPacks = s.lutPacks ?? []; ui = { ...UI, ...s.ui }; if (s.recording != null) recording = Date.now() - s.recording * 1000;
       while (!stop) {
         let f = null; try { f = await frame(last); } catch { await new Promise((ok) => setTimeout(ok, 300)); }
         if (!f) { if (!connected && !testing) live = false; continue; }
@@ -187,7 +187,7 @@
     <nav>{#each [["camera", "Câmera"], ["color", "Imagem"], ["frame", "Quadro"]] as [k, n]}<button class:on={tab === k} onclick={() => (tab = k)}>{n}</button>{/each}</nav>
     <div class="scroll">
       {#if tab === "camera"}{#if hello}{#key hello.device}<CameraPanel {hello} {cam} set={setCam} />{/key}{:else}<p class="hint">Os controles físicos (ISO, obturador, foco, branco) aparecem aqui quando um celular conecta, conforme o que a câmera dele permite.</p>{/if}
-      {:else if tab === "color"}<ColorPanel {grade} {monitor} {luts} {stream} {put} {putMonitor} {importLut} {deleteLut} />
+      {:else if tab === "color"}<ColorPanel {grade} {monitor} {luts} {lutPacks} {stream} {put} {putMonitor} {importLut} {deleteLut} />
       {:else}<FramePanel {framing} put={putFrame} {ui} {putUi} />{/if}
     </div>
   </aside>

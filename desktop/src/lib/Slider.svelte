@@ -1,5 +1,5 @@
 <script>
-  // Valor editável + trilho. Duplo clique no nome volta ao padrão; Shift nas setas é o passo fino.
+  // Valor editável + trilho. Duplo clique no nome ou no trilho volta ao padrão; Shift nas setas é o passo fino.
   let { label, value, min, max, step = 0.01, neutral = 0, scale = 1, digits = 0, unit = "", log = false, reason = "", disabled = false, tint = "", onchange, format, parse } = $props();
   const off = $derived(disabled || !!reason);
   const to = (v) => (log ? Math.log(v / min) / Math.log(max / min) : (v - min) / (max - min));
@@ -26,6 +26,7 @@
     e.preventDefault();
     onchange(log ? snap(value * (e.shiftKey ? 1.02 : 1.12) ** d) : snap(value + d * step * (e.shiftKey ? 1 : 5)));
   }
+  const reset = () => !off && neutral != null && onchange(neutral);
   function commit() {
     editing = false;
     const v = parse ? parse(draft) : parseFloat(draft.replace(",", ".")) / scale;
@@ -33,8 +34,8 @@
   }
 </script>
 <div class="row" class:off class:changed title={reason || null}>
-  <span class="label" role="presentation" ondblclick={() => !off && neutral != null && onchange(neutral)}>{label}</span>
-  <div class="track" bind:this={track} role="slider" tabindex={off ? -1 : 0} aria-label={label} aria-valuenow={value} aria-valuemin={min} aria-valuemax={max} aria-valuetext={shown} aria-disabled={off} onpointerdown={drag} onkeydown={key}>
+  <span class="label" role="presentation" ondblclick={reset}>{label}</span>
+  <div class="track" bind:this={track} role="slider" tabindex={off ? -1 : 0} aria-label={label} aria-valuenow={value} aria-valuemin={min} aria-valuemax={max} aria-valuetext={shown} aria-disabled={off} title={off || neutral == null ? null : "Duplo clique volta ao padrão"} onpointerdown={drag} ondblclick={reset} onkeydown={key}>
     <i class="rail" style:background={tint}></i>
     {#if !off}{#if !tint}<i class="fill" style:left="{Math.min(pos, zero) * 100}%" style:width="{Math.abs(pos - zero) * 100}%"></i>{/if}<i class="knob" style:left="{pos * 100}%"></i>{/if}
   </div>

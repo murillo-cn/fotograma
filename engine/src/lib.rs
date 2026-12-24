@@ -6,6 +6,7 @@ pub mod engine;
 pub mod gpu;
 pub mod grade;
 pub mod identity;
+pub mod looks;
 pub mod mp4;
 pub mod nv12;
 pub mod proto;

@@ -11,7 +11,7 @@ use serde_json::{json, Map, Value};
 use crate::engine::{Engine, EventSink, Look, Monitor, PreviewFrame};
 use crate::grade::{Framing, Grade, Lut};
 use crate::record::Recorder;
-use crate::{identity, proto, web};
+use crate::{identity, looks, proto, web};
 
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -190,6 +190,9 @@ impl App {
     }
 
     fn load_lut(&self, id: &str) -> Result<Lut, String> {
+        if let Some(l) = looks::lut(id) {
+            return Ok(l);
+        }
         let raw = std::fs::read(self.lut_path(id)?).map_err(|_| format!("LUT \"{id}\" não encontrada"))?;
         Lut::parse(&String::from_utf8_lossy(&raw))
     }
@@ -243,7 +246,7 @@ impl App {
                 let (ui, rec, dir) = (i.settings.ui.clone(), i.recording.map(|t| t.elapsed().as_secs()), record_dir(&i.settings));
                 drop(i);
                 json!({ "events": self.history.lock().unwrap().values().cloned().collect::<Vec<_>>(), "look": self.look_json(), "presets": self.presets(),
-                        "luts": self.lut_names(), "ui": ui, "recording": rec, "recordDir": dir })
+                        "luts": self.lut_names(), "lutPacks": looks::groups(), "ui": ui, "recording": rec, "recordDir": dir })
             }
             "control" => json!(self.engine.send_control(&json!({ "set": args["set"] }).to_string())),
             "focusPoint" => json!(self.engine.focus_point(args["x"].as_f64().unwrap_or(0.5) as f32, args["y"].as_f64().unwrap_or(0.5) as f32)),
@@ -269,6 +272,7 @@ impl App {
             "lutImport" => {
                 let mut id: String = need("name")?.trim_end_matches(".cube").trim_end_matches(".CUBE").chars().filter(|c| c.is_alphanumeric() || " -_()+,.".contains(*c)).take(100).collect();
                 id = id.trim_matches([' ', '.']).to_string();
+                if looks::exists(&id) { id += " (importada)"; }
                 let body = need("text")?;
                 let lut = Lut::parse(&body)?;
                 let path = self.lut_path(&id)?;
@@ -380,5 +384,38 @@ fn builtin_presets() -> Vec<Preset> {
         }),
         make("studio", "Studio", Grade { exposure: 0.15, contrast: 0.12, whites: 0.12, blacks: -0.12, vibrance: 0.1, sharpness: 0.28, denoise: 0.15, ..d() }),
         make("warm", "Warm", Grade { temperature: 0.28, tint: 0.04, contrast: 0.05, vibrance: 0.15, shadows: 0.12, highlights: -0.1, ..d() }),
+        make("meeting", "Reunião", Grade { exposure: 0.12, shadows: 0.22, highlights: -0.2, vibrance: 0.08, sharpness: 0.18, denoise: 0.12, ..d() }),
+        make("skin", "Pele suave", Grade { contrast: -0.06, shadows: 0.15, highlights: -0.12, denoise: 0.35, sharpness: 0.05, temperature: 0.05, ..look("Retrato suave", 0.6) }),
+        make("lowlight", "Pouca luz", Grade { exposure: 0.55, shadows: 0.3, blacks: -0.1, denoise: 0.5, saturation: 0.95, ..d() }),
+        make("backlight", "Contraluz", Grade { exposure: 0.3, shadows: 0.45, highlights: -0.5, contrast: 0.06, ..d() }),
+        make("vivid", "Vibrante", Grade { contrast: 0.16, vibrance: 0.4, saturation: 1.06, sharpness: 0.2, ..d() }),
+        make("podcast", "Podcast", Grade { shadows: -0.06, vignette: 0.22, sharpness: 0.18, ..look("Estilo Alexa", 0.9) }),
+        make("interview", "Entrevista", Grade { highlights: -0.15, shadows: 0.1, sharpness: 0.12, ..look("Estilo Venice", 1.0) }),
+        make("documentary", "Documentário", Grade { contrast: 0.04, sharpness: 0.15, ..look("Estilo Blackmagic", 0.85) }),
+        make("blockbuster", "Blockbuster", Grade { vignette: 0.15, highlights: -0.15, ..look("Teal e laranja", 0.8) }),
+        make("filmprint", "Película", Grade { highlights: -0.12, shadows: 0.1, vignette: 0.12, ..look("Cópia de cinema", 0.85) }),
+        make("portrait", "Retrato", Grade { shadows: 0.1, sharpness: 0.1, ..look("Retrato quente", 0.9) }),
+        make("golden", "Fim de tarde", Grade { highlights: -0.1, ..look("Hora dourada", 0.85) }),
+        make("neon", "Neon", Grade { vibrance: 0.25, vignette: 0.18, ..look("Noturno tungstênio", 1.0) }),
+        make("night", "Noite", Grade { exposure: -0.15, vignette: 0.2, ..look("Noite azul", 0.8) }),
+        make("vintage", "Vintage", Grade { vignette: 0.25, sharpness: 0.0, ..look("Super 8", 0.9) }),
+        make("pastel", "Pastel", Grade { exposure: 0.1, ..look("Pastel", 0.9) }),
+        make("bw", "Preto e branco", look("P&B clássico", 1.0)),
+        make("noir", "Noir", Grade { contrast: 0.2, blacks: -0.15, vignette: 0.4, ..look("P&B clássico", 1.0) }),
     ]
+}
+
+fn look(lut: &str, intensity: f32) -> Grade {
+    Grade { lut_creative: Some(lut.into()), lut_intensity: intensity, ..Grade::default() }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn builtin_presets_use_existing_luts() {
+        for p in super::builtin_presets() {
+            assert!(p.grade.lut_creative.iter().all(|l| crate::looks::lut(l).is_some()), "{}", p.name);
+            assert_eq!(p.grade, p.grade.clone().sanitized(), "{}", p.name);
+        }
+    }
 }

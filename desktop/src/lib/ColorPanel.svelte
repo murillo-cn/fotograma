@@ -3,7 +3,7 @@
   import Slider from "./Slider.svelte";
   import Curves from "./Curves.svelte";
   import { NEUTRAL } from "./defaults.js";
-  let { grade, monitor, luts, stream, put, putMonitor, importLut, deleteLut } = $props();
+  let { grade, monitor, luts, lutPacks, stream, put, putMonitor, importLut, deleteLut } = $props();
   const pct = { scale: 100, step: 0.01, min: -1, max: 1 };
   const LIGHT = [["highlights", "Realces"], ["shadows", "Sombras"], ["whites", "Brancos"], ["blacks", "Pretos"]];
   const BANDS = [["Vermelhos", "#c2453d"], ["Laranjas", "#cf8135"], ["Amarelos", "#c9b43c"], ["Verdes", "#56a05c"], ["Cianos", "#46a3a3"], ["Azuis", "#4a72c9"], ["Roxos", "#8159c2"], ["Magentas", "#bb4f9d"]];
@@ -37,12 +37,12 @@
     <label class="check"><input type="checkbox" checked={grade.autoConvert} onchange={(e) => put({ autoConvert: e.target.checked })} />Converter {stream.transfer} para Rec.709</label>
   {/if}
   {#each [["lutTechnical", "Técnica"], ["lutCreative", "Criativa"]] as [k, n]}
-    <label class="field">{n}<select value={grade[k] ?? ""} onchange={(e) => put({ [k]: e.target.value || null })}><option value="">Nenhuma</option>{#each luts as l}<option value={l}>{l}</option>{/each}</select></label>
+    <label class="field">{n}<select value={grade[k] ?? ""} onchange={(e) => put({ [k]: e.target.value || null })}><option value="">Nenhuma</option>{#if k === "lutCreative"}{#each lutPacks as p (p.group)}<optgroup label={p.group}>{#each p.items as l}<option value={l}>{l}</option>{/each}</optgroup>{/each}{/if}{#if luts.length}<optgroup label="Importadas">{#each luts as l}<option value={l}>{l}</option>{/each}</optgroup>{/if}</select></label>
   {/each}
   <Slider label="Intensidade" value={grade.lutIntensity} min={0} max={1} neutral={1} scale={100} unit="%" disabled={!grade.lutCreative} onchange={(v) => put({ lutIntensity: v })} />
   <label class="check"><input type="checkbox" checked={monitor.lutOnOutput} onchange={(e) => putMonitor({ lutOnOutput: e.target.checked })} />LUT criativa na webcam</label>
   <label class="check"><input type="checkbox" checked={monitor.lutOnPreview} onchange={(e) => putMonitor({ lutOnPreview: e.target.checked })} />LUT criativa no preview</label>
-  <div class="acts"><button class="btn" onclick={importLut}>Importar .cube</button>{#if grade.lutCreative || grade.lutTechnical}<button class="text" onclick={() => deleteLut(grade.lutCreative ?? grade.lutTechnical)}>Excluir a selecionada</button>{/if}</div>
+  <div class="acts"><button class="btn" onclick={importLut}>Importar .cube</button>{#if luts.includes(grade.lutCreative ?? grade.lutTechnical)}<button class="text" onclick={() => deleteLut(grade.lutCreative ?? grade.lutTechnical)}>Excluir a selecionada</button>{/if}</div>
 </Section>
 <Section title="Detalhe e efeito" changed={differs(...S.detail)} onreset={() => reset(...S.detail)}>
   <Slider label="Nitidez" value={grade.sharpness} min={0} max={1} scale={100} onchange={(v) => put({ sharpness: v })} />

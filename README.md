@@ -8,7 +8,7 @@ Transforma celulares Android e iPhone em webcams de cinema para Windows 10 e 11,
 
 - **Captura:** USB ou Wi-Fi, pareamento por QR ou código, reconexão automática, H.264 e HEVC, até 4K, HLG de 10 bits e Apple Log onde o aparelho entrega de verdade.
 - **Controles físicos:** lente, ISO, obturador em velocidade ou ângulo, EV, Kelvin e tint, foco manual, contínuo e por toque, travas, zoom, estabilização e lanterna. Atuam na câmera do celular, nunca por filtro. O que o aparelho não aceita aparece desativado com o motivo.
-- **Cor na GPU, em 16 bits por canal:** exposição, tons, temperatura, vibração, curvas, HSL, nitidez, ruído, vinheta, LUT técnica e criativa `.cube`.
+- **Cor na GPU, em 16 bits por canal:** exposição, tons, temperatura, vibração, curvas, HSL, nitidez, ruído, vinheta, LUT técnica e criativa `.cube`, com 22 LUTs próprias inclusas (estilo de câmera, película e cinema).
 - **Monitoração só no preview:** histograma, waveform, parade, vetorscópio, false color, zebra, peaking, clipping, guias, marcadores e desqueeze.
 - **Webcam virtual "Fotograma"**, 64 e 32 bits, com todos os ajustes aplicados.
 - **Gravação local** do sinal original, do sinal com cor ou de ambos.
