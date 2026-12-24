@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: [engine/**, desktop/**, tests/e2e.py, tests/render.py, .github/workflows/mac.yml]
+    paths: [engine/**, desktop/**, tests/**, .github/workflows/mac.yml]
 permissions: { contents: read }
 env: { MACOSX_DEPLOYMENT_TARGET: "13.0" }
 jobs:
