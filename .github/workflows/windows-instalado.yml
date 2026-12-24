@@ -1,0 +1,39 @@
+name: windows-instalado
+# Instala o programa em um Windows limpo e testa a webcam e a janela.
+# Manual: informe o número de uma execução do "build" que já tenha o instalador.
+on:
+  workflow_call: { inputs: { run_id: { type: string } } }
+  workflow_dispatch: { inputs: { run_id: { type: string, required: true } } }
+permissions: { contents: read, actions: read }
+jobs:
+  testes:
+    runs-on: windows-latest
+    env: { PYTHONUTF8: 1 }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: baixado, run-id: "${{ inputs.run_id || github.run_id }}", github-token: "${{ github.token }}" }
+      - name: Preparar
+        run: |
+          try { Install-WindowsFeature Server-Media-Foundation | Out-String } catch { "Media Foundation: $_" }
+          choco install ffmpeg -y --no-progress | Select-Object -Last 2
+          npm install --no-save playwright-core
+      - name: Instalar o Fotograma
+        run: |
+          Start-Process (Get-ChildItem baixado/instalador-windows/*.exe).FullName -ArgumentList /S -Wait
+          $p = Start-Process "$env:LOCALAPPDATA/Fotograma/fotograma.exe" -ArgumentList --system-setup -Wait -PassThru
+          "registro: $($p.ExitCode)"
+          ffmpeg -hide_banner -list_devices true -f dshow -i dummy 2>&1 | Out-String
+          exit 0
+      - name: Celular simulado até a webcam
+        if: always()
+        run: python tests/e2e.py baixado/cli-de-testes/fotograma-cli.exe (Get-Command ffmpeg).Source
+      - name: Janela do programa
+        if: always()
+        run: |
+          Start-Process python -ArgumentList "tests/phone_serve.py 47800 1280 720 30" -NoNewWindow
+          Start-Sleep 6
+          node tests/janela.cjs "$env:LOCALAPPDATA/Fotograma/fotograma.exe" capturas
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: capturas-windows, path: capturas }

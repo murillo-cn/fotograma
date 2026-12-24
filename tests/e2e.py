@@ -39,7 +39,7 @@ try:
     a = wait("approve"); true("aparelho novo pede autorização no PC", a is not None, a and a["code"])
     px, k, _ = capture(frames=5); true("sem autorização a webcam não mostra o celular", px is None or not like(px(*Q[0]), R))
     call("approve", ok=True); c = wait("connected"); true("conecta", bool(c), c and c["via"])
-    call("previewSize", w=320, h=180); time.sleep(2.5)
+    call("previewSize", w=320, h=180); wait("stats", 20); time.sleep(1)  # a primeira imagem espera os shaders
     px, k, dt = capture(); true("webcam entrega quadros ao ffmpeg/dshow", k == 30, dt)
     true("cores e orientação corretas na webcam", px and all(like(px(*p), c) for p, c in zip(Q, [R,G,B,W])), px and [px(*p) for p in Q])
     s = wait("stats", 5) and wait("stats", 5); print("     ", {k: s[k] for k in s if k not in ("event", "stream")}); true("fps efetivo ~30", 27 <= s["fps"] <= 32, s["fps"]); true("latência medida pelo relógio do celular", s["latencyMs"] is not None and s["latencyMs"] < 300, s["latencyMs"])
