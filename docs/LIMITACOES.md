@@ -2,15 +2,15 @@
 
 ## O que ainda não foi validado
 
-Esta versão foi construída sem acesso a Windows físico, GPU ou celulares.
+Esta versão foi testada em um Windows real de servidor, em máquina virtual sem GPU, com celular simulado. Não houve acesso a GPU nem a celulares.
 
 | Item | Situação |
 |---|---|
-| Motor, webcam de 64 e 32 bits, instalador | Testados no Wine, com celular simulado e leitura da webcam por DirectShow |
-| Interface | Testada no Chromium ligada ao motor. A janela do Tauri não foi aberta em Windows real |
+| Motor, webcam, instalador | Instalados e testados em Windows real (Windows Server): pareamento, cor, orientação, espelhamento, queda e volta da rede, leitura da webcam por DirectShow. A webcam de 32 bits só foi testada no Wine |
+| Interface | Janela do programa instalado aberta em Windows real: conexão, autorização, prévia, controles e webcam registrada. As telas completas foram testadas no Chromium |
 | Discord, Teams, Meet, Zoom e OBS | Não testados. Usam a mesma API DirectShow verificada com o ffmpeg |
 | GPU NVIDIA, decodificação por hardware, HEVC e 10 bits no PC | Não testados. Os shaders de 10 bits, HLG e Log foram conferidos com quadros sintéticos |
-| Gravação com cor | Não testada: o Wine não tem codificador. O erro é informado na tela |
+| Gravação | Original e com cor gravadas em Windows real sem GPU, em 640×360. Não testada em 1080p ou 4K |
 | App Android | Compilado, 11 testes unitários, e executado no emulador do Android 13 com câmera emulada: pareamento por QR (link) e por código, transmissão até a webcam, troca de lente e resolução, controles e reconexão. **Não testado em celular real**: HEVC, HLG, 60 fps e 4K, codificador de hardware, leitura do QR pela câmera e efeito óptico dos controles |
 | App iPhone | Compila no Xcode e passa em 9 testes no simulador: certificado, TLS, pareamento, reconhecimento do PC, envio de vídeo e conexão iniciada pelo QR. **Não testado em iPhone real**: câmera, lentes, ISO, obturador, Kelvin, foco, HEVC, 10 bits, Apple Log e leitura do QR (o simulador não tem câmera) |
 
