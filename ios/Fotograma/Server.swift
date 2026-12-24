@@ -59,7 +59,10 @@ final class Server {
                 }
                 l.start(queue: queue)
                 listener = l
-            } catch { onError(error.localizedDescription) }
+            } catch {
+                onError(error.localizedDescription)
+                queue.asyncAfter(deadline: .now() + 2) { [weak self] in self?.start() }
+            }
         }
     }
 

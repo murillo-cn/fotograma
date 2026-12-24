@@ -8,8 +8,11 @@ import Security
 /// assinado por uma chave P-256 que fica nas Chaves do aparelho.
 enum Identity {
     private static let label = "app.fotograma.identity"
+    private static let lock = NSLock()
 
     static func load() throws -> (identity: SecIdentity, fingerprint: String) {
+        // Duas criações ao mesmo tempo apagariam o certificado uma da outra.
+        lock.lock(); defer { lock.unlock() }
         if let found = find() { return found }
         try create()
         guard let made = find() else { throw Failure("As Chaves do iOS não devolveram o certificado") }
