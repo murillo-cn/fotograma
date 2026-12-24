@@ -21,7 +21,7 @@ const $ = i => document.getElementById(i), v = $('v'), info = $('info'), params 
 const pc = location.hash.length > 1 ? Object.fromEntries(new URLSearchParams(location.hash.slice(1))) : null;
 const say = t => { info.textContent = t; };
 let id = localStorage.fg; if (!id) id = localStorage.fg = [...crypto.getRandomValues(new Uint8Array(12))].map(b => b.toString(16).padStart(2, '0')).join('');
-let ws, stream, track, encoder, running = false, forceKey = true, lens = '', lock, sent = 0, bytes = 0, dropped = 0, bitrate = 12, size = '', retry, epoch = 0, codecs = 0;
+let ws, stream, track, encoder, running = false, forceKey = true, lens = '', lock, sent = 0, bytes = 0, dropped = 0, bitrate = 12, chosen = false, size = '', retry, epoch = 0, codecs = 0;
 const now = () => Math.round(performance.now() * 1000);
 
 function send(kind, body) {
@@ -68,7 +68,7 @@ async function open() {
   const has = k => (caps[k] || []).includes?.('manual');
   json(1, { device: /iPhone|iPad/.test(navigator.userAgent) ? 'iPhone (navegador)' : /Android/.test(navigator.userAgent) ? 'Android (navegador)' : 'Navegador', platform: 'web',
     lenses: cams.map((d, i) => ({ id: d.deviceId, label: d.label || 'Câmera ' + (i + 1), facing: /front|frontal|user/i.test(d.label) ? 'front' : 'back' })),
-    sizes: [{ w: 3840, h: 2160, fps: [24, 30] }, { w: 1920, h: 1080, fps: [24, 30, 60] }, { w: 1280, h: 720, fps: [30, 60] }], codecs: ['h264'],
+    sizes: [{ w: 3840, h: 2160, fps: [24, 30] }, { w: 1920, h: 1080, fps: [24, 30, 60] }, { w: 1280, h: 720, fps: [30, 60] }].filter(z => z.h <= 1080 || !caps.width?.max || Math.max(caps.width.max, caps.height?.max || 0) >= z.w), codecs: ['h264'],
     caps: { zoom: caps.zoom && [caps.zoom.min, Math.min(caps.zoom.max, 10)], torch: !!caps.torch, iso: has('exposureMode') && caps.iso ? [caps.iso.min, caps.iso.max] : null,
       shutterNs: has('exposureMode') && caps.exposureTime ? [caps.exposureTime.min * 1e5, caps.exposureTime.max * 1e5] : null, ev: caps.exposureCompensation ? [caps.exposureCompensation.min, caps.exposureCompensation.max, caps.exposureCompensation.step] : null,
       kelvin: has('whiteBalanceMode') && caps.colorTemperature ? [caps.colorTemperature.min, caps.colorTemperature.max] : null, focus: has('focusMode') && !!caps.focusDistance },
@@ -82,7 +82,7 @@ function state(extra) {
 }
 async function control(set) {
   const a = {}, caps = track.getCapabilities?.() || {};
-  if (set.bitrate) { bitrate = set.bitrate; size = ''; }
+  if (set.bitrate) { bitrate = set.bitrate; chosen = true; size = ''; }
   if (set.zoom) a.zoom = set.zoom;
   if ('torch' in set) a.torch = set.torch;
   if ('ev' in set) a.exposureCompensation = set.ev;
@@ -109,6 +109,7 @@ const mute = new Set(); let watch;
 async function configure(w, h) {
   clearTimeout(watch);
   const fps = Math.round(track.getSettings().frameRate || 30); encoder?.state !== 'closed' && encoder?.close(); encoder = null; size = w + 'x' + h;
+  if (!chosen) bitrate = Math.min(40, Math.max(6, Math.round(w * h * fps / 62e5))); // 1080p30: 10; 1080p60: 20; 4K30: 40
   for (const profile of ['6400', '4d00', '42e0']) if (!mute.has(profile)) for (const hardwareAcceleration of ['prefer-hardware', 'no-preference']) {
     const c = { codec: 'avc1.' + profile + level(w, h, fps), width: w, height: h, framerate: fps, bitrate: bitrate * 1e6, latencyMode: 'realtime', hardwareAcceleration, avc: { format: 'annexb' } };
     if (!(await VideoEncoder.isConfigSupported(c).catch(() => ({}))).supported) continue;
