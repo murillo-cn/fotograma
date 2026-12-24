@@ -95,6 +95,10 @@ fn pack(hi: u32, lo: u32) -> u64 {
 
 impl Decoder {
     pub fn new(codec: Codec, width: u32, height: u32, fps: u32, ten: bool, gpu: &Gpu) -> Result<Self, String> {
+        // Verificado antes: criar um erro COM com mensagem aqui travava o processo.
+        if !supports(codec) {
+            return Err("Falta no Windows o decodificador deste codec".into());
+        }
         unsafe { Self::create(codec, width, height, fps, ten, gpu) }.map_err(|e| format!("Decoder: {e}"))
     }
 
@@ -102,7 +106,7 @@ impl Decoder {
         let activates = find(codec)?;
         let activate = activates
             .first()
-            .ok_or_else(|| windows::core::Error::new(MF_E_TOPO_CODEC_NOT_FOUND, "no decoder installed for this codec"))?;
+            .ok_or(MF_E_TOPO_CODEC_NOT_FOUND)?;
         let mut raw = windows::core::PWSTR::null();
         let mut len = 0u32;
         let name = if activate.GetAllocatedString(&MFT_FRIENDLY_NAME_Attribute, &mut raw, &mut len).is_ok() {

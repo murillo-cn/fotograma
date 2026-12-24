@@ -58,6 +58,8 @@ try:
     for mode in ("drop", "stall"):
         t = time.time(); phone.mode = mode; d = wait("disconnected", 15); px, _, _ = capture(frames=5); true(f"{mode}: detecta e limpa a webcam", d is not None and not like(px(*Q[0]), R), d and d["reason"])
         phone.mode = "normal"; c = wait("connected", 15); time.sleep(1.5); px, _, err = capture(frames=8); true(f"{mode}: reconecta sozinho sem pedir de novo", bool(c) and px and like(px(*Q[0]), R), px and px(*Q[0]))
+    phone.frames, phone.meta = encode(640, 360, 30, codec="hevc"), (640, 360, 30, "hevc", 8, 0, 0); time.sleep(3)
+    d = last("codecs")["hevc"]; true("HEVC decodifica, ou o PC pede H.264 sozinho", d or any(c.get("set", {}).get("codec") == "h264" for c in phone.controls), f"decoder HEVC: {d}")
     full = encode(1920, 1080, 60, mbps=20); phone.frames, phone.meta = full, (1920, 1080, 60, "h264", 8, 0, 0); time.sleep(3)
     s = wait("stats", 5) and wait("stats", 5); true("troca para 1080p60 sem reconectar", s["stream"]["width"] == 1920, {k: s[k] for k in ("fps", "processMs", "gpuMs", "latencyMs", "dropped")})
 except Exception:

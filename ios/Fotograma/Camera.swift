@@ -23,7 +23,7 @@ final class Camera: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBu
     private let server = Server()
     private var current = Settings.load() // cópia de `settings` em `queue`
     private var device: AVCaptureDevice?
-    private var started = false
+    private var started = false, reading = false
     private var timer: DispatchSourceTimer?
     private var mbps = 0.0, congestedAt = Date.distantPast
 
@@ -166,7 +166,7 @@ final class Camera: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBu
             if c.isVideoOrientationSupported { c.videoOrientation = .landscapeRight }
             if c.isVideoStabilizationSupported { c.preferredVideoStabilizationMode = current.eis ? .standard : .off }
         }
-        codes.metadataObjectTypes = codes.availableMetadataObjectTypes.contains(.qr) ? [.qr] : []
+        lookForCodes()
         session.commitConfiguration()
 
         if mbps <= 0 || mbps > current.bitrate { mbps = current.bitrate }
@@ -226,6 +226,12 @@ final class Camera: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBu
         if changed(\.torch), d.hasTorch, d.isTorchAvailable { d.torchMode = s.torch ? .on : .off }
     }
 
+    /// Temperatura medida pelo automático. Fora de 1…máximo o iOS encerra o app na conversão.
+    private func kelvin(_ d: AVCaptureDevice) -> AVCaptureDevice.WhiteBalanceTemperatureAndTintValues? {
+        let g = d.deviceWhiteBalanceGains, top = d.maxWhiteBalanceGain
+        return [g.redGain, g.greenGain, g.blueGain].allSatisfy { $0 >= 1 && $0 <= top } ? d.temperatureAndTintValues(for: g) : nil
+    }
+
     private func topZoom(_ d: AVCaptureDevice) -> CGFloat { min(16, d.activeFormat.videoMaxZoomFactor) }
 
     private func control(_ c: [String: Any]) {
@@ -241,8 +247,7 @@ final class Camera: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBu
                     if set["shutterNs"] == nil { next.shutterNs = CMTimeGetSeconds(d.exposureDuration) * 1e9 }
                 }
                 if next.af == "manual", now.af != "manual", set["focus"] == nil { next.focus = Double(d.lensPosition) }
-                if next.wb == "manual", now.wb != "manual", set["kelvin"] == nil, set["tint"] == nil {
-                    let t = d.temperatureAndTintValues(for: d.deviceWhiteBalanceGains)
+                if next.wb == "manual", now.wb != "manual", set["kelvin"] == nil, set["tint"] == nil, let t = self.kelvin(d) {
                     (next.kelvin, next.tint) = (Double(t.temperature), Double(t.tint) / 1.5)
                 }
             }
@@ -286,8 +291,14 @@ final class Camera: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBu
 
     func scan(_ on: Bool) {
         scanning = on
+        queue.async { self.reading = on; self.lookForCodes() }
         guard on else { return }
         queue.async { if let back = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back) { self.change { var s = $0; s.lens = back.uniqueID; s.profile = "sdr"; return s } } }
+    }
+
+    /// O leitor de QR só gasta bateria enquanto a tela de leitura está aberta.
+    private func lookForCodes() {
+        codes.metadataObjectTypes = reading && codes.availableMetadataObjectTypes.contains(.qr) ? [.qr] : []
     }
 
     func metadataOutput(_ output: AVCaptureMetadataOutput, didOutput objects: [AVMetadataObject], from connection: AVCaptureConnection) {
@@ -299,7 +310,7 @@ final class Camera: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBu
     func open(_ url: URL) { offered = PcLink(url.absoluteString) }
 
     func connect(_ link: PcLink) {
-        scanning = false
+        scan(false)
         offered = nil
         Identity.trusted.insert(link.fingerprint) // ler o QR na tela do PC é a autorização
         self.link = link
@@ -363,12 +374,7 @@ final class Camera: NSObject, ObservableObject, AVCaptureVideoDataOutputSampleBu
             if current.ae != "manual" { s["iso"] = d.iso; s["shutterNs"] = CMTimeGetSeconds(d.exposureDuration) * 1e9 }
             if current.af != "manual" { s["focus"] = d.lensPosition }
             if current.wb != "manual" {
-                let g = d.deviceWhiteBalanceGains, top = d.maxWhiteBalanceGain
-                // Fora de 1…máximo a conversão lança uma exceção.
-                if [g.redGain, g.greenGain, g.blueGain].allSatisfy({ $0 >= 1 && $0 <= top }) {
-                    let t = d.temperatureAndTintValues(for: g)
-                    s["kelvin"] = Int(t.temperature); s["tint"] = Int(t.tint / 1.5)
-                }
+                if let t = kelvin(d) { s["kelvin"] = Int(t.temperature); s["tint"] = Int(t.tint / 1.5) }
             }
         }
         if UIDevice.current.batteryLevel >= 0 {

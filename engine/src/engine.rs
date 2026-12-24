@@ -523,8 +523,14 @@ fn video_loop(rx: Receiver<Job>, shared: Arc<Shared>, skip: Arc<AtomicBool>) {
                         shared.emit(json!({ "event": "decoder", "name": d.name, "stream": describe(&c) }));
                         v.decoder = Some(d);
                     }
-                    Err(e) => shared.emit(json!({ "event": "decodeError", "codec": name(c.codec),
-                        "text": if c.codec == Codec::Hevc { format!("{e}. O Windows precisa das \"Extensões de Vídeo HEVC\" para este codec; use H.264 enquanto isso.") } else { e } })),
+                    // Windows sem o decoder HEVC: o celular passa sozinho para H.264, que todo PC lê.
+                    Err(e) if c.codec == Codec::Hevc && decoder::supports(Codec::H264) => {
+                        shared.status(&format!("{e}. Sem as \"Extensões de Vídeo HEVC\" do Windows, o celular usa H.264 de 8 bits."));
+                        if let Some(s) = shared.control.lock().unwrap().as_ref() {
+                            s.send(proto::CONTROL, br#"{"set":{"codec":"h264","profile":"sdr"}}"#);
+                        }
+                    }
+                    Err(e) => shared.emit(json!({ "event": "decodeError", "codec": name(c.codec), "text": e })),
                 }
                 v.config = Some(c);
             }
