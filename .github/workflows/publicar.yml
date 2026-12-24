@@ -1,0 +1,21 @@
+name: publicar
+# Cria ou atualiza a página de download com instaladores já gerados e testados. Só manual.
+on:
+  workflow_dispatch:
+    inputs:
+      versao: { description: "Ex.: v0.1.0", required: true }
+      build: { description: Número da execução do fluxo build, required: true }
+      mac: { description: Número da execução do fluxo mac, required: true }
+permissions: { contents: write, actions: read }
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    env: { GH_TOKEN: "${{ github.token }}", V: "${{ inputs.versao }}", B: "${{ inputs.build }}", M: "${{ inputs.mac }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          gh run download "$B" -n instalador-windows -D win; gh run download "$B" -n apk-android -D apk; gh run download "$M" -n instalador-mac -D mac
+          mv win/*.exe Fotograma-windows.exe; mv apk/*.apk Fotograma-android.apk; mv mac/*.dmg Fotograma-mac-beta.dmg
+          ls -l Fotograma-*; sha256sum Fotograma-*
+          if gh release view "$V" >/dev/null 2>&1; then gh release edit "$V" -F .github/notas.md; gh release upload "$V" Fotograma-* --clobber
+          else gh release create "$V" Fotograma-* -F .github/notas.md -t "Fotograma ${V#v}" --target "$GITHUB_SHA" --latest; fi

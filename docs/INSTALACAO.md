@@ -1,8 +1,10 @@
 # Instalação
 
+Arquivos em [Downloads](https://github.com/murillo-cn/fotograma/releases/latest).
+
 ## Windows 10 e 11 (64 bits)
 
-1. Execute `Fotograma_0.1.0_x64-setup.exe`. Não pede administrador.
+1. Execute `Fotograma-windows.exe`. Não pede administrador.
 2. O instalador não é assinado. Se o SmartScreen aparecer, use **Mais informações > Executar assim mesmo**.
 3. Na primeira abertura a webcam **Fotograma** é registrada. Reinicie os aplicativos que já estavam abertos.
 4. Em **Conexões > Liberar no Windows**, aceite o pedido de administrador uma vez. Isso abre o firewall só para a rede local e mostra a webcam a programas executados como administrador.
@@ -13,7 +15,7 @@ Desinstale em **Configurações > Aplicativos**. A webcam é removida junto. Pre
 
 ## macOS 13 ou mais novo (Apple Silicon e Intel)
 
-1. Abra `Fotograma_0.1.0_universal.dmg` e arraste o Fotograma para **Aplicativos**.
+1. Abra `Fotograma-mac-beta.dmg` e arraste o Fotograma para **Aplicativos**.
 2. O programa não tem assinatura paga da Apple. Na primeira abertura o macOS bloqueia: vá em **Ajustes do Sistema > Privacidade e Segurança** e clique em **Abrir Mesmo Assim**.
 3. Permita **Rede Local**. Sem isso o celular não conecta.
 
@@ -28,9 +30,11 @@ Presets exportados vão para **Downloads** e as gravações para **Filmes/Fotogr
 
 ## Android 10 ou mais novo
 
-1. Copie `Fotograma-0.1.0.apk` para o celular e abra.
+1. No programa do computador, **Conexões > Baixar app**: leia o QR com a câmera do celular. Ou baixe `Fotograma-android.apk` pelo link acima e copie para o celular.
 2. Permita instalar de fonte desconhecida quando o Android pedir.
 3. Abra o app e permita câmera e notificações.
+
+Se o Android recusar por conflito com a versão instalada, desinstale a antiga antes: a assinatura muda entre versões.
 
 ## iPhone (iOS 16 ou mais novo)
 

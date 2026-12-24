@@ -3,7 +3,7 @@
 ## QR, o caminho mais simples
 
 1. PC e celular na mesma rede.
-2. No PC, **Conexões** e a aba **App Fotograma**.
+2. No PC, **Conexões** e a aba **Com o app**. Sem o app no Android? Leia antes o QR de **Baixar app**.
 3. No celular, **Conectar por QR** e aponte para a tela.
 
 Da próxima vez os dois se reconectam sozinhos.

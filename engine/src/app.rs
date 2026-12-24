@@ -68,6 +68,8 @@ pub struct App {
 
 /// Endereço público do app web (pasta `engine/web`). Vazio: a página sai deste PC, com aviso de certificado.
 const WEB_APP: &str = "https://fotograma-chi.vercel.app/";
+/// Sempre a versão mais nova publicada; o nome do arquivo não muda entre versões.
+pub const APK: &str = "https://github.com/murillo-cn/fotograma/releases/latest/download/Fotograma-android.apk";
 /// Aparelho "nenhum": ajustes feitos antes de conectar.
 const DEFAULT_DEVICE: &str = "default";
 const STICKY: [&str; 16] = ["approve", "pairing", "connected", "disconnected", "searching", "hello", "state", "stats", "decoder", "decodeError", "gpu", "codecs", "listening", "fatal", "usb", "camera"];
@@ -232,7 +234,7 @@ impl App {
             Some(s) => format!("{s}#h={h}&p={}&fp={}&t={t}", crate::rtc::PORT, self.engine.fingerprint),
             None => format!("https://{h}:{}/?t={t}", web::PORT),
         });
-        json!({ "host": host, "pc": name, "app": { "url": app, "svg": app.as_deref().and_then(qr) }, "webApp": site.is_some(), "browser": { "url": page, "svg": page.as_deref().and_then(qr) } })
+        json!({ "host": host, "pc": name, "app": { "url": app, "svg": app.as_deref().and_then(qr) }, "apk": { "url": APK, "svg": qr(APK) }, "webApp": site.is_some(), "browser": { "url": page, "svg": page.as_deref().and_then(qr) } })
     }
 
     /// Porta única entre interface e motor.

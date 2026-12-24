@@ -58,6 +58,9 @@ export function latest(send) {
   };
 }
 
+/** Baixa o APK pelo navegador do computador. */
+export const openApk = (url) => (tauri ? call("openApk") : window.open(url));
+
 export function download(name, text) {
   if (tauri) return call("saveFile", { name, text });
   const a = document.createElement("a");

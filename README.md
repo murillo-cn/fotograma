@@ -2,7 +2,16 @@
 
 Transforma celulares Android e iPhone em webcams de cinema para Windows 10 e 11 e macOS 13 ou mais novo, com controle físico da câmera, colorimetria na GPU e monitoração profissional. Local, sem conta, sem marca d'água, código aberto (MIT).
 
-**Estado: 0.1.0, MVP.** O motor do Windows foi testado com celular simulado. Falta validar em aparelhos reais; veja [docs/LIMITACOES.md](docs/LIMITACOES.md) antes de usar em produção.
+## Baixar
+
+| | |
+|---|---|
+| **Windows 10 e 11** | [Fotograma-windows.exe](https://github.com/murillo-cn/fotograma/releases/latest/download/Fotograma-windows.exe) |
+| **macOS 13 ou mais novo** (beta) | [Fotograma-mac-beta.dmg](https://github.com/murillo-cn/fotograma/releases/latest/download/Fotograma-mac-beta.dmg) |
+| **Android 10 ou mais novo** | [Fotograma-android.apk](https://github.com/murillo-cn/fotograma/releases/latest/download/Fotograma-android.apk) |
+| **iPhone** | Nada para instalar: leia o QR que o programa mostra |
+
+**Estado: 0.1.0, MVP.** Veja [docs/LIMITACOES.md](docs/LIMITACOES.md) antes de usar em produção.
 
 ## O que faz
 
