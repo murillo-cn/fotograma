@@ -12,7 +12,7 @@ const wd = async (method, url, body) => { const r = await fetch('http://127.0.0.
   const base = '/session/' + s.sessionId, js = script => wd('POST', base + '/execute/sync', { script, args: [] });
   console.log('     ', JSON.stringify(s.capabilities).slice(0, 120));
   try {
-    await wd('POST', base + '/url', { url: 'http://localhost:8098/' + log.split('\n')[0] });
+    await wd('POST', base + '/url', { url: (process.env.SITE || 'http://localhost:8098/') + log.split('\n')[0] });
     console.log('     ', JSON.stringify(await js('return { ua: navigator.userAgent, seguro: isSecureContext, VideoEncoder: !!self.VideoEncoder, RTC: !!self.RTCPeerConnection, camera: !!navigator.mediaDevices, processor: !!self.MediaStreamTrackProcessor }')));
     for (let i = 0; i < 40 && !/quadros 60/.test(log); i++) await sleep(500);
     console.log('      página:', await js("return document.getElementById('info').textContent"), '|', JSON.stringify(await js("const v = document.getElementById('v'), t = v.srcObject?.getVideoTracks()[0]; return { w: v.videoWidth, h: v.videoHeight, ajustes: t?.getSettings(), recursos: t?.getCapabilities?.() }")).slice(0, 900));

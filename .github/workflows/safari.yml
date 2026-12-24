@@ -1,7 +1,7 @@
 name: safari
 # App web no Safari do macOS e no do simulador de iPhone, com o mesmo rtc.rs do motor.
 on:
-  workflow_dispatch: { inputs: { onde: { type: string, default: '["mac","ios"]' } } }
+  workflow_dispatch: { inputs: { onde: { type: string, default: '["mac","ios"]' }, site: { type: string, default: '' } } }
   push: { paths: [engine/web/**, engine/src/rtc.rs, tests/safari.cjs, tests/receptor/**, .github/workflows/safari.yml] }
 permissions: { contents: read }
 jobs:
@@ -17,7 +17,8 @@ jobs:
         run: |
           id=$(xcrun simctl list devices available | grep -E "iPhone" | tail -1 | grep -oE "[0-9A-F-]{36}")
           xcrun simctl boot $id; xcrun simctl bootstatus $id; xcrun simctl launch $id com.apple.mobilesafari; sleep 15
-      - run: node tests/safari.cjs ${{ matrix.onde }} tests/receptor/target/release/receptor $(ipconfig getifaddr en0)
+      - env: { SITE: "${{ inputs.site }}" }
+        run: node tests/safari.cjs ${{ matrix.onde }} tests/receptor/target/release/receptor $(ipconfig getifaddr en0)
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: "safari-${{ matrix.onde }}", path: "safari-*" }

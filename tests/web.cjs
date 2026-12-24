@@ -1,7 +1,8 @@
 const {chromium}=require('playwright');const http=require('http');
 const call=(c,a={})=>new Promise((ok,no)=>{const b=JSON.stringify(a);const r=http.request({port:47990,path:'/'+c,method:'POST',headers:{'x-fotograma':1,'content-length':Buffer.byteLength(b)}},s=>{let d='';s.on('data',x=>d+=x);s.on('end',()=>ok(JSON.parse(d||'null')))});r.on('error',no);r.end(b)});
 (async()=>{for(let i=0;i<60;i++){try{await call('snapshot');break}catch{await new Promise(r=>setTimeout(r,200))}}
-const p=await call('pairing');console.log('qr',!!p.app.svg,!!p.browser.svg,p.app.url?.replace(/t=.*/,'t=…'));
+const p=await call('pairing'); // suba o motor com FOTOGRAMA_WEB= (vazio)
+console.log('qr',!!p.app.svg,!!p.browser.svg,p.app.url?.replace(/t=.*/,'t=…'));
 const b=await chromium.launch({args:['--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream']});const c=await b.newContext({ignoreHTTPSErrors:true,viewport:{width:390,height:844}});const g=await c.newPage();
 g.on('console',m=>console.log('page',m.text()));g.on('pageerror',e=>console.log('pageerr',e.message));
 const base='https://127.0.0.1:47803';const bad=await g.goto(base+'/?t=errado');console.log('token errado',bad.status());
