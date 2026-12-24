@@ -367,13 +367,14 @@ class FotogramaPin : public IPin, public IAMStreamConfig, public IKsPropertySet 
   private:
     static DWORD WINAPI ThreadEntry(LPVOID param);
     void StreamLoop();
-    void DeliverOneFrame();
+    bool DeliverOneFrame();
 
     bool OpenSharedMemory();
     void CloseSharedMemory();
     /* Copies the newest frame into dst, fitted to the negotiated format. False
      * if there is nothing to show. */
-    bool CopyLatestFrame(BYTE* dst, UINT32* index, INT64* ptsUs, UINT* fps);
+    enum CopyResult { NONE, LIVE, BUSY };
+    CopyResult CopyLatestFrame(BYTE* dst, UINT32* index, INT64* ptsUs, UINT* fps);
     REFERENCE_TIME StreamTime();
 
     LONG m_ref;
@@ -989,14 +990,19 @@ void FotogramaPin::CloseSharedMemory() {
     }
 }
 
-bool FotogramaPin::CopyLatestFrame(BYTE* dst, UINT32* index, INT64* ptsUs, UINT* fps) {
-    if (!m_pView) return false;
+/* LIVE: copied. NONE: no signal. BUSY: the producer was writing; the caller
+ * tries again instead of flashing "no signal" over a working picture. */
+FotogramaPin::CopyResult FotogramaPin::CopyLatestFrame(BYTE* dst, UINT32* index, INT64* ptsUs, UINT* fps) {
+    if (!m_pView) return NONE;
     const FotogramaHeader* hdr = (const FotogramaHeader*)m_pView;
-    if (hdr->magic != FOTOGRAMA_MAGIC || hdr->version != FOTOGRAMA_VERSION || hdr->format != FOTOGRAMA_FMT_NV12) return false;
+    if (hdr->magic != FOTOGRAMA_MAGIC || hdr->version != FOTOGRAMA_VERSION || hdr->format != FOTOGRAMA_FMT_NV12) return NONE;
 
     for (int attempt = 0; attempt < 4; ++attempt) {
         const UINT32 before = hdr->frameIndex;
-        if (!before) return false;
+        if (!before) return NONE;
+        /* The producer can disappear while readers keep the mapping alive; a
+         * heartbeat avoids showing a frozen face indefinitely. */
+        if ((DWORD)(GetTickCount() - hdr->heartbeat) > 2500) return NONE;
         if (before & 1u) {
             YieldProcessor();
             continue;
@@ -1004,24 +1010,25 @@ bool FotogramaPin::CopyLatestFrame(BYTE* dst, UINT32* index, INT64* ptsUs, UINT*
         MemoryBarrier();
         const UINT w = hdr->width, h = hdr->height, stride = hdr->stride;
         const UINT32 which = hdr->activeBuffer;
-        if (!SizeOk(w, h) || stride != w || which >= FOTOGRAMA_BUFFERS) return false;
-        /* The producer can disappear while readers keep the mapping alive; a
-         * heartbeat avoids showing a frozen face indefinitely. */
-        if ((DWORD)(GetTickCount() - hdr->heartbeat) > 2500) return false;
+        if (!SizeOk(w, h) || stride != w || which >= FOTOGRAMA_BUFFERS) return NONE;
         const INT64 pts = hdr->ptsUs;
         const UINT srcFps = hdr->fps;
+        MemoryBarrier();
+        if (hdr->frameIndex != before) continue; /* header changed while being read */
         const BYTE* src = m_pView + FOTOGRAMA_BUF_OFFSET(which);
         if (m_nv12) ScaleNv12(src, w, h, dst, m_width, m_height);
         else Nv12ToRgb32(src, w, h, dst, m_width, m_height, m_bottomUp);
         MemoryBarrier();
-        if (hdr->frameIndex == before) {
+        /* before + 1: the producer started the next picture, which goes to the
+         * other buffer, so this copy is still whole. */
+        if (hdr->frameIndex - before <= 1u) {
             *index = before;
             *ptsUs = pts;
             *fps = srcFps ? srcFps : m_fps;
-            return true;
+            return LIVE;
         }
     }
-    return false; /* never publish a copy known to have raced the producer */
+    return BUSY; /* never publish a copy known to have raced the producer */
 }
 
 /* ------------------------------------------------------------------ */
@@ -1098,24 +1105,28 @@ void FotogramaPin::StreamLoop() {
         /* Without new frames, keep the app alive with a slow trickle of the
          * "no signal" picture instead of going silent. */
         if (!fresh && GetTickCount() - lastDelivery < 200) continue;
-        DeliverOneFrame();
-        lastDelivery = GetTickCount();
+        if (DeliverOneFrame()) lastDelivery = GetTickCount();
     }
     CloseHandle(timer);
 }
 
-void FotogramaPin::DeliverOneFrame() {
-    if (!m_pAllocator || !m_pDownstreamInput) return;
+bool FotogramaPin::DeliverOneFrame() {
+    if (!m_pAllocator || !m_pDownstreamInput) return true;
 
     IMediaSample* pSample = NULL;
-    if (FAILED(m_pAllocator->GetBuffer(&pSample, NULL, NULL, 0))) return;
+    if (FAILED(m_pAllocator->GetBuffer(&pSample, NULL, NULL, 0))) return true;
 
     BYTE* dst = NULL;
     if (SUCCEEDED(pSample->GetPointer(&dst))) {
         UINT32 index = 0;
         INT64 pts = 0;
         UINT fps = m_fps;
-        const bool live = CopyLatestFrame(dst, &index, &pts, &fps);
+        const CopyResult copy = CopyLatestFrame(dst, &index, &pts, &fps);
+        if (copy == BUSY) {
+            pSample->Release();
+            return false;
+        }
+        const bool live = copy == LIVE;
         if (!live) {
             /* An app handed no frames at all sits on a black preview and looks
              * hung, which is a worse answer than "no signal". */
@@ -1149,6 +1160,7 @@ void FotogramaPin::DeliverOneFrame() {
         m_pDownstreamInput->Receive(pSample);
     }
     pSample->Release();
+    return true;
 }
 
 /* ------------------------------------------------------------------ */

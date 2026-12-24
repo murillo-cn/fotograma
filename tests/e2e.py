@@ -3,7 +3,7 @@
 import http.client, json, os, pathlib, re, subprocess, sys, threading, time
 sys.path.insert(0, os.path.dirname(__file__))
 from phone import Phone, encode
-CLI, FF = sys.argv[1:3]; RUN = ["wine"] if os.name != "nt" else []; PORT = 47990; fails = n = 0
+CLI, FF = sys.argv[1:3]; RUN = ["wine"] if os.name != "nt" else []; PORT = 47990; fails = n = flashes = 0
 def true(name, c, extra=""):
     global fails, n; n += 1; fails += not c; print("ok  " if c else "FALHA", name, extra, flush=True)
 def call(cmd, **a):
@@ -25,6 +25,8 @@ def capture(size="1280x720", frames=30):
     r = subprocess.run(RUN+[FF, "-hide_banner", "-loglevel", "error", "-f", "dshow", "-video_size", size, "-i", "video=Fotograma", "-frames:v", str(frames), "-pix_fmt", "rgb24", "-f", "rawvideo", "-"], capture_output=True, timeout=40)
     w, h = map(int, size.split("x")); d = r.stdout; k = len(d)//(w*h*3)
     if not k: return None, 0, r.stderr.decode(errors="replace")[-400:]
+    global flashes; o = (int(.2*h)*w+int(.2*w))*3; dark = [like(d[i*w*h*3+o:][:3], (8,16,31), 6) for i in range(k)]
+    flashes += sum(b and not a for a, b in zip(dark, dark[1:]))  # "sem sinal" no meio de imagem boa
     f = d[(k-1)*w*h*3:]; return (lambda u, v: tuple(f[(int(v*h)*w+int(u*w))*3:][:3])), k, time.time()-t
 def like(a, b, tol=30): return a is not None and all(abs(x-y) <= tol for x, y in zip(a, b))
 R, G, B, W = (255,0,0), (0,255,0), (0,0,255), (255,255,255); Q = [(.2,.2),(.8,.2),(.2,.8),(.8,.8)]
@@ -42,12 +44,13 @@ try:
     call("previewSize", w=320, h=180); wait("stats", 20); time.sleep(1)  # a primeira imagem espera os shaders
     px, k, dt = capture(); true("webcam entrega quadros ao ffmpeg/dshow", k == 30, dt)
     true("cores e orientação corretas na webcam", px and all(like(px(*p), c) for p, c in zip(Q, [R,G,B,W])), px and [px(*p) for p in Q])
-    s = wait("stats", 5) and wait("stats", 5); print("     ", {k: s[k] for k in s if k not in ("event", "stream")}); true("fps efetivo ~30", 27 <= s["fps"] <= 32, s["fps"]); true("latência medida pelo relógio do celular", s["latencyMs"] is not None and s["latencyMs"] < 300, s["latencyMs"])
+    s = wait("stats", 5) and wait("stats", 5); print("     ", {k: s[k] for k in s if k not in ("event", "stream")}); soft = last("gpu")["software"]; true("fps efetivo ~30"+(" (mínimo 20 sem GPU)" if soft else ""), (20 if soft else 27) <= s["fps"] <= 32, s["fps"]); true("latência medida pelo relógio do celular", s["latencyMs"] is not None and s["latencyMs"] < 300, s["latencyMs"])
     call("look", grade={"saturation": 0}); time.sleep(.6); px, _, _ = capture(frames=8); p = px(*Q[0]); true("cor aplicada na webcam", max(p)-min(p) < 12, p)
     call("look", grade={}, framing={"mirrorH": True}); time.sleep(.6); px, _, _ = capture(frames=8); true("espelhamento na webcam", like(px(*Q[0]), G))
     call("look", framing={}); phone.rotation = 180; time.sleep(.6); px, _, _ = capture(frames=8); true("celular girado", like(px(*Q[0]), W) and like(px(*Q[3]), R)); phone.rotation = 0
     call("control", set={"iso": 400}); time.sleep(.4); true("controle físico chega ao celular e volta no estado", {"set": {"iso": 400}} in phone.controls and last("state")["data"]["iso"] == 400)
     true("preview segue a saída", len(call("frame", after=0)) == 320*180*3//2)
+    before = flashes; capture(frames=90); true("sem flashes de \"sem sinal\"", flashes == before, flashes-before)
     call("recordStart", original=True, graded=True, stamp="teste"); time.sleep(4); rec = call("recordStop"); print("     ", rec)
     pre = os.environ.get("WINEPREFIX"); files = [f.replace("\\", "/") for f in rec["files"]]
     for f in files:

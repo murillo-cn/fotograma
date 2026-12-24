@@ -88,6 +88,13 @@ fn main() {
         }
         _ => {}
     }
+    let mut context = tauri::generate_context!();
+    // FOTOGRAMA_DEPURAR=porta abre a janela para inspeção pelo DevTools; é o que tests/janela.cjs usa.
+    if let Some(port) = std::env::var("FOTOGRAMA_DEPURAR").ok().and_then(|p| p.parse::<u16>().ok()) {
+        for w in &mut context.config_mut().app.windows {
+            w.additional_browser_args = Some(format!("--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --remote-debugging-port={port}"));
+        }
+    }
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _, _| show_main(app)))
         .invoke_handler(tauri::generate_handler![call, frame])
@@ -141,6 +148,6 @@ fn main() {
                 let _ = window.hide();
             }
         })
-        .run(tauri::generate_context!())
+        .run(context)
         .expect("O Fotograma não conseguiu iniciar");
 }

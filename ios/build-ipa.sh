@@ -28,3 +28,6 @@ mkdir -p build/ipa/Payload
 cp -R build/Release-iphoneos/Fotograma.app build/ipa/Payload/
 (cd build/ipa && zip -qry "../Fotograma-$VERSION-unsigned.ipa" Payload)
 echo "Built ios/build/Fotograma-$VERSION-unsigned.ipa"
+unzip -l "build/Fotograma-$VERSION-unsigned.ipa" | tail -n +4
+lipo -info build/ipa/Payload/Fotograma.app/Fotograma
+plutil -p build/ipa/Payload/Fotograma.app/Info.plist | grep -E "BundleIdentifier|MinimumOS|UsageDescription|ShortVersion|fotograma"

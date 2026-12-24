@@ -4,12 +4,12 @@ const { chromium } = require('playwright-core'), { spawn } = require('child_proc
 const [exe, out] = process.argv.slice(2); fs.mkdirSync(out, { recursive: true }); let fails = 0, n = 0;
 const ok = (name, c, x = '') => { n++; if (!c) fails++; console.log(c ? 'ok  ' : 'FALHA', name, x); }, sleep = ms => new Promise(r => setTimeout(r, ms));
 const log = path.resolve(out, 'motor.log');
-const app = spawn(exe, [], { env: { ...process.env, FOTOGRAMA_LOG: log, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=9333' } });
+const app = spawn(exe, [], { env: { ...process.env, FOTOGRAMA_LOG: log, FOTOGRAMA_DEPURAR: '9333' } });
 (async () => {
   let b; for (let i = 0; i < 40 && !b; i++) { await sleep(500); b = await chromium.connectOverCDP('http://127.0.0.1:9333').catch(() => null); }
   ok('janela abre', !!b); if (!b) {
     const ps = c => { try { return require('child_process').execFileSync('powershell', ['-NoProfile', '-Command', c]).toString(); } catch (e) { return String(e); } };
-    console.log(ps("Get-CimInstance Win32_Process | ? Name -match 'fotograma|msedgewebview2' | % { $_.Name + ' ' + $_.CommandLine } | Out-String -Width 1500").slice(0, 5000));
+    console.log(ps("Get-CimInstance Win32_Process | ? Name -match 'fotograma|msedgewebview2' | % { $_.Name + ' ' + $_.CommandLine.Substring(0, [Math]::Min(700, $_.CommandLine.Length)) } | Out-String -Width 1500").slice(0, 5000));
     console.log(ps(`Add-Type -A System.Windows.Forms,System.Drawing; $r=[Windows.Forms.Screen]::PrimaryScreen.Bounds; $m=New-Object Drawing.Bitmap $r.Width,$r.Height; [Drawing.Graphics]::FromImage($m).CopyFromScreen(0,0,0,0,$m.Size); $m.Save('${path.resolve(out, 'tela.png')}')`)); throw Error('sem janela');
   }
   const p = b.contexts()[0].pages()[0], errs = []; p.on('pageerror', e => errs.push(e.message)); await p.waitForSelector('aside', { timeout: 15000 });
