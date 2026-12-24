@@ -34,6 +34,7 @@ Esta versão foi testada em um Windows real de servidor, em máquina virtual sem
 - A saída da webcam é sempre 1920×1080. Outras proporções ganham barras pretas. A gravação mantém a resolução original.
 - Programa sem assinatura paga da Apple: o macOS bloqueia a primeira abertura.
 - Conexão por cabo não foi testada no Mac.
+- Testado em Mac do GitHub (Apple Silicon) com celular simulado: cor, orientação, gravação, reconexão, abertura do programa e pedido de autorização. **Ainda não validado: a imagem chegando pela câmera do OBS**, a conexão feita pela janela, Mac com Intel e celular real.
 
 ## Android
 

@@ -25,10 +25,9 @@ async fn blocking<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> 
 
 /// Exportação de preset: grava em Downloads, sem sobrescrever, e mostra o arquivo na pasta.
 fn save_file(app: &AppHandle, args: &Value) -> Result<Value, String> {
-    let name: String = args["name"].as_str().unwrap_or("preset.json").chars().map(|c| if "<>:\"/\\|?*".contains(c) || c.is_control() { '-' } else { c }).collect();
-    let (name, dir) = (name.trim_start_matches('.'), app.path().download_dir().map_err(|e| e.to_string())?);
-    let path = std::iter::once(dir.join(name)).chain((2..).map(|n| dir.join(format!("{n} {name}")))).find(|p| !p.exists()).unwrap();
-    std::fs::write(&path, args["text"].as_str().unwrap_or("")).map_err(|e| format!("Não foi possível salvar em Downloads: {e}"))?;
+    let dir = app.path().download_dir().map_err(|e| e.to_string())?;
+    let path = fotograma_core::identity::save_new(&dir, args["name"].as_str().unwrap_or("preset.json"), args["text"].as_str().unwrap_or(""))
+        .map_err(|e| format!("Não foi possível salvar em Downloads: {e}"))?;
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;

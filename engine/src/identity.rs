@@ -26,6 +26,15 @@ pub struct Phone {
     pub address: String,
 }
 
+/// Grava um arquivo novo na pasta, com nome válido nos dois sistemas e sem sobrescrever.
+pub fn save_new(dir: &std::path::Path, name: &str, text: &str) -> std::io::Result<PathBuf> {
+    let name: String = name.chars().map(|c| if "<>:\"/\\|?*".contains(c) || c.is_control() { '-' } else { c }).collect();
+    let name = name.trim_start_matches('.');
+    let path = std::iter::once(dir.join(name)).chain((2..).map(|n| dir.join(format!("{n} {name}")))).find(|p| !p.exists()).unwrap();
+    std::fs::write(&path, text)?;
+    Ok(path)
+}
+
 pub fn data_dir() -> PathBuf {
     #[cfg(target_os = "macos")]
     let base = home().join("Library/Application Support");
@@ -218,5 +227,20 @@ mod tests {
         let d = ring::digest::digest(&ring::digest::SHA256, b"a:b");
         let n = ((d.as_ref()[0] as u32) << 16) | ((d.as_ref()[1] as u32) << 8) | d.as_ref()[2] as u32;
         assert_eq!(verification_code("b", "a"), format!("{:06}", n % 1_000_000));
+    }
+}
+
+#[cfg(test)]
+mod save_tests {
+    #[test]
+    fn exporta_sem_sobrescrever() {
+        let dir = std::env::temp_dir().join(format!("fg-salvar-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let a = super::save_new(&dir, "..Pele/suave: 1.fotograma.json", "a").unwrap();
+        let b = super::save_new(&dir, "..Pele/suave: 1.fotograma.json", "b").unwrap();
+        assert_eq!(a, dir.join("Pele-suave- 1.fotograma.json"));
+        assert_eq!(b, dir.join("2 Pele-suave- 1.fotograma.json"));
+        assert_eq!((std::fs::read_to_string(&a).unwrap(), std::fs::read_to_string(&b).unwrap()), ("a".into(), "b".into()));
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

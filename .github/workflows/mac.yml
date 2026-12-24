@@ -1,9 +1,7 @@
 name: mac
+# Só manual: minuto de Mac pesa 10 vezes na cota do GitHub.
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: [engine/**, desktop/**, tests/**, .github/workflows/mac.yml]
 permissions: { contents: read }
 env: { MACOSX_DEPLOYMENT_TARGET: "13.0" }
 jobs:

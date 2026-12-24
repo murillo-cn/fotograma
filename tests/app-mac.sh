@@ -20,7 +20,7 @@ foto aberto; clica 570 307; sleep 1 # "Permitir" da rede local
 osascript -e 'tell application "System Events" to tell process "Fotograma" to set position of window 1 to {0, 25}'; sleep 1; foto autorizar
 ver "celular pede autorização na janela" "grep -q '\"approve\"' /tmp/app.log"
 # "Autorizar" é o último botão do aviso.
-for x in 900 885 870; do grep -q '"connected"' /tmp/app.log || { clica $x 143; sleep 1; }; done; sleep 5; foto imagem
+clica 758 143; sleep 6; foto imagem
 ver "conecta ao celular da rede" "grep -q '\"connected\"' /tmp/app.log"
 ver "vídeo chega" "grep -q '\"stats\"' /tmp/app.log"
 osascript -e 'quit app "Fotograma"'; sleep 3
