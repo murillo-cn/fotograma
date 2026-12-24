@@ -120,7 +120,7 @@ async function configure(w, h, rot) {
     if (!(await VideoEncoder.isConfigSupported(c).catch(() => ({}))).supported) continue;
     const mine = ++epoch; let out = 0, turn = rot;
     const e = new VideoEncoder({ error: x => { if (mine === epoch) { say('Codificador: ' + x.message); size = ''; } }, output: (chunk, meta) => {
-      if (mine !== epoch) return; out++; turn = meta?.decoderConfig?.rotation ?? turn;
+      if (mine !== epoch) return; out++; if (informs) turn = meta?.decoderConfig?.rotation ?? turn;
       const b = new Uint8Array(11 + chunk.byteLength), d = new DataView(b.buffer);
       b[0] = chunk.type === 'key' ? 1 : 0; d.setBigInt64(1, BigInt(chunk.timestamp), true); d.setUint16(9, turn, true); chunk.copyTo(b.subarray(11)); send(0x11, b); sent++; bytes += b.length;
     } });
@@ -132,16 +132,30 @@ async function configure(w, h, rot) {
   say('Este navegador não codifica H.264 neste tamanho.'); return false;
 }
 let configuring = false, frames = 0;
-// O codificador grava os pixels como o sensor captou: a rotação do celular vai ao lado e o PC gira. Navegador que não a informa: a página endireita antes.
-const turns = !!self.VideoFrame && 'rotation' in VideoFrame.prototype, board = document.createElement('canvas');
+// O codificador grava os pixels como o sensor captou: a rotação do celular vai ao lado e o PC gira. Safari que não a informa
+// (iOS 26): os pixels crus são comparados com a imagem que o vídeo mostra, sempre em pé.
+const informs = !!self.VideoFrame && 'rotation' in VideoFrame.prototype, G = 24, eye = document.createElement('canvas'); eye.width = eye.height = G;
+let guess = 0, looking = false, looked = 0;
+const flat = a => { const m = a.reduce((x, y) => x + y) / a.length, d = a.map(x => x - m), n = Math.hypot(...d); return n / G < 3 ? null : d.map(x => x / n); };
+async function look(frame) {
+  looking = true; looked = performance.now();
+  try {
+    const w = frame.codedWidth, h = frame.codedHeight, side = (v.videoWidth > v.videoHeight) !== (w > h) && w !== h;
+    if ((guess % 180 !== 0) !== side) guess = side ? 90 : 0;
+    const x = eye.getContext('2d', { willReadFrequently: true }); x.drawImage(v, 0, 0, G, G); const d = x.getImageData(0, 0, G, G).data;
+    const buf = new Uint8Array(frame.allocationSize()), [{ offset, stride }] = await frame.copyTo(buf), rgb = /^(RGB|BGR)/.test(frame.format), step = rgb ? 4 : 1;
+    const seen = flat(Array.from({ length: G * G }, (_, i) => d[i * 4 + 1]));
+    // Média de alguns pontos por casa: o vídeo da tela também vem reduzido.
+    const raw = (u, t) => { let n = 0; for (let k = 0; k < 9; k++) n += buf[offset + Math.min(h - 1, Math.floor((t + (k % 3 - 1) / G / 3) * h)) * stride + Math.min(w - 1, Math.floor((u + ((k / 3 | 0) - 1) / G / 3) * w)) * step + (rgb ? 1 : 0)]; return n / 9; };
+    const score = r => { const a = flat(Array.from({ length: G * G }, (_, i) => { const X = (i % G + .5) / G, Y = ((i / G | 0) + .5) / G; return r === 0 ? raw(X, Y) : r === 90 ? raw(Y, 1 - X) : r === 180 ? raw(1 - X, 1 - Y) : raw(1 - Y, X); })); return a && seen ? a.reduce((n, q, i) => n + q * seen[i], 0) : 0; };
+    const other = (guess + 180) % 360; if (score(other) > score(guess) + .15) guess = other;
+  } catch { } finally { frame.close(); looking = false; }
+}
 async function push(frame) {
   try {
-    if (!(turns ? !frame.flip : self.MediaStreamTrackProcessor) && v.videoWidth) {
-      if (ws?.readyState !== 1 || encoder?.encodeQueueSize > 2) return;
-      if (board.width !== v.videoWidth || board.height !== v.videoHeight) { board.width = v.videoWidth; board.height = v.videoHeight; }
-      board.getContext('2d', { alpha: false }).drawImage(v, 0, 0); const at = frame.timestamp; frame.close(); frame = new VideoFrame(board, { timestamp: at });
-    }
-    const rot = frame.rotation || 0, w = frame.visibleRect.width & ~1, h = frame.visibleRect.height & ~1;
+    if (!informs && !looking && v.videoWidth && ws?.readyState === 1 && performance.now() - looked > (looked ? 1000 : 0)) look(frame.clone());
+    if (!informs && !looked) return;
+    const rot = informs ? frame.rotation : guess, w = frame.visibleRect.width & ~1, h = frame.visibleRect.height & ~1;
     if (ws?.readyState !== 1 || configuring) return;
     if (size !== w + 'x' + h + 'x' + rot) { configuring = true; try { await configure(w, h, rot); } finally { configuring = false; } return; }
     // Rede ou codificador atrasados: descarta aqui, para nunca acumular atraso.

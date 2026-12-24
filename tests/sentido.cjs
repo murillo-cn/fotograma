@@ -15,13 +15,15 @@ const site = http.createServer((q, r) => r.end(fs.readFileSync(path.join(__dirna
       paint(); setInterval(paint, 33); navigator.mediaDevices.getUserMedia = async () => up.captureStream(30);
       delete self.MediaStreamTrackProcessor; const Real = VideoFrame;
       self.VideoFrame = function (src, init) { return src instanceof HTMLVideoElement ? new Real(raw, { ...init, ...(informs ? { rotation: rot } : {}) }) : new Real(src, init); }; self.VideoFrame.prototype = Real.prototype;
-      if (!informs) delete Real.prototype.rotation;
+      if (!informs) delete Real.prototype.rotation; self.virar = () => { rot = (rot + 180) % 360; };
     }, [rot, informs]);
     await g.goto(url); let st; for (let i = 0; i < 50 && !(st?.fps > 1); i++) { await sleep(200); st = (await call('snapshot')).events.find(e => e.event === 'stats'); }
     const side = rot % 180 !== 0, [w, h] = side ? [180, 320] : [320, 180]; await call('previewSize', { w, h }); await sleep(1500); st = (await call('snapshot')).events.find(e => e.event === 'stats');
     const f = await call('frame', { after: 0 }), at = (x, y) => { const Y = f[Math.floor(y * h) * w + Math.floor(x * w)], c = w * h + Math.floor(y * h / 2) * w + (Math.floor(x * w) & ~1); return Y > 200 ? 'branco' : f[c] > 180 ? 'azul' : f[c + 1] > 180 ? 'vermelho' : Y > 130 ? 'verde' : `?${Y},${f[c]},${f[c + 1]}`; };
     const got = [[.25, .3], [.75, .3], [.25, .7], [.75, .7]].map(p => at(...p)).join(' '), ok = got === 'vermelho verde azul branco' && (st?.outHeight > st?.outWidth) === side; bad += !ok;
     console.log(ok ? 'ok  ' : 'FALHA', informs ? 'iOS atual' : 'iOS antigo', rot + '°', `${st?.outWidth}x${st?.outHeight}`, f.length === w * h * 3 / 2 ? '' : 'preview ' + f.length, got);
+    if (!informs) { // muda de lado com a transmissão aberta
+      await g.evaluate(() => virar()); await sleep(3500); const f = await call('frame', { after: 0 }), y = (a, b) => f[Math.floor(b * h) * w + Math.floor(a * w)], ok = y(.75, .7) > 200 && y(.25, .3) < 110; bad += !ok; console.log(ok ? 'ok  ' : 'FALHA', 'virou para o outro lado durante o vídeo', y(.25, .3), y(.75, .7)); }
     await g.context().close(); await sleep(700);
   }
   await b.close(); site.close(); process.exit(bad ? 1 : 0);

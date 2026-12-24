@@ -16,7 +16,7 @@ const wd = async (method, url, body) => { const r = await fetch('http://127.0.0.
     console.log('     ', JSON.stringify(await js('return { ua: navigator.userAgent, seguro: isSecureContext, VideoEncoder: !!self.VideoEncoder, rotacao: "rotation" in VideoFrame.prototype, RTC: !!self.RTCPeerConnection, camera: !!navigator.mediaDevices, processor: !!self.MediaStreamTrackProcessor }')));
     for (let i = 0; i < 40 && !/quadros 60/.test(log); i++) await sleep(500);
     console.log('      página:', await js("return document.getElementById('info').textContent"), '|', JSON.stringify(await js("const v = document.getElementById('v'), t = v.srcObject?.getVideoTracks()[0]; return { w: v.videoWidth, h: v.videoHeight, ajustes: t?.getSettings(), recursos: t?.getCapabilities?.() }")).slice(0, 900));
-    console.log('      codificador:', JSON.stringify(await js("return { estado: encoder?.state, fila: encoder?.encodeQueueSize, dropped, enviados: frames, canal: ws?.bufferedAmount }")));
+    console.log('      codificador:', JSON.stringify(await js("return { giro: informs ? 'informado' : guess, visto: looked, formato: self.formato, estado: encoder?.state, fila: encoder?.encodeQueueSize, dropped, enviados: frames, canal: ws?.bufferedAmount }")));
     const before = log.length; await js("const r = document.getElementById('res'); r.value = '3840x2160x30'; r.dispatchEvent(new Event('change'))"); const fps = [];
     for (let i = 0; i < 12; i++) { await sleep(1000); fps.push((await js("return document.getElementById('info').textContent")).split('  ').slice(0, 3).join(' ')); }
     console.log('      4K:', fps.slice(-6).join(' | '), JSON.stringify(await js('return { dropped, fila: encoder?.encodeQueueSize, canal: ws?.bufferedAmount, bitrate }')));
