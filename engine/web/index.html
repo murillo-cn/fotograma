@@ -61,10 +61,15 @@ async function open() {
   track = stream.getVideoTracks()[0]; track.contentHint = 'detail'; v.srcObject = stream; await v.play().catch(() => {});
   const s = track.getSettings(), caps = track.getCapabilities?.() || {};
   lens = s.deviceId || lens; v.className = s.facingMode === 'user' ? 'front' : '';
-  const cams = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
+  cams = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
   $('cam').hidden = cams.length < 2; $('cam').replaceChildren(...cams.map((d, i) => new Option(d.label || 'Câmera ' + (i + 1), d.deviceId, false, d.deviceId === lens)));
   $('zl').hidden = !caps.zoom; if (caps.zoom) { $('zoom').min = caps.zoom.min; $('zoom').max = Math.min(caps.zoom.max, 10); $('zoom').value = s.zoom || 1; }
   track.onended = () => running && start();
+  if (ws?.readyState === 1) hello(); else say('Conectando ao computador…');
+}
+let cams = [];
+function hello() {
+  const s = track.getSettings(), caps = track.getCapabilities?.() || {}; size = '';
   const has = k => (caps[k] || []).includes?.('manual');
   json(1, { device: /iPhone|iPad/.test(navigator.userAgent) ? 'iPhone (navegador)' : /Android/.test(navigator.userAgent) ? 'Android (navegador)' : 'Navegador', platform: 'web',
     lenses: cams.map((d, i) => ({ id: d.deviceId, label: d.label || 'Câmera ' + (i + 1), facing: /front|frontal|user/i.test(d.label) ? 'front' : 'back' })),
@@ -153,20 +158,21 @@ async function start() {
 }
 function stop() { running = false; loop++; epoch++; stream?.getTracks().forEach(t => t.stop()); v.srcObject = null; $('go').textContent = 'Iniciar'; lock?.release(); const w = ws; ws = null; w?.close(); }
 
+let heard = 0; // último sinal do PC, que manda um por segundo
 function connect() {
   clearTimeout(retry); if (!running) return;
   if (pc) ws = new Direct();
   else { ws = new WebSocket('wss://' + location.host + '/ws?t=' + params.get('t') + '&id=' + id); ws.binaryType = 'arraybuffer'; }
-  ws.onopen = async () => { say('Conectado'); await start(); };
-  ws.onmessage = e => { const b = new Uint8Array(e.data), body = b.slice(1);
+  ws.onopen = () => { heard = performance.now() + 5000; say('Conectado'); hello(); };
+  ws.onmessage = e => { heard = Math.max(heard, performance.now()); const b = new Uint8Array(e.data), body = b.slice(1);
     if (b[0] === 0x20) { const m = new Uint8Array(16); m.set(body.subarray(0, 8)); new DataView(m.buffer).setBigInt64(8, BigInt(now()), true); send(0x21, m); }
     else if (b[0] === 3) { const m = JSON.parse(new TextDecoder().decode(body)); if (m.keyframe) forceKey = true; if (m.set) control(m.set); } };
   const mine = ws; ws.onclose = () => { if (!running || mine !== ws) return; say(pc ? 'Procurando o computador… Confira se o Fotograma está aberto e se os dois estão no mesmo Wi-Fi.' : 'Reconectando ao computador…'); retry = setTimeout(connect, 1000); };
 }
-$('go').onclick = () => { if (running) { stop(); say('Transmissão parada.'); } else { running = true; connect(); } };
+$('go').onclick = () => { if (running) { stop(); say('Transmissão parada.'); } else start().then(() => running && !ws && connect()); }; // câmera primeiro: o PC não espera o toque em Permitir
 $('cam').onchange = e => { lens = e.target.value; running && start(); }; $('res').onchange = () => running && start(); $('zoom').oninput = e => control({ zoom: +e.target.value });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && running) { if (ws?.readyState > 1) connect(); else if (track?.readyState === 'ended') start(); } });
-setInterval(() => { if (!running || ws?.readyState !== 1) return; const s = track?.getSettings() || {}; say(`${s.width || 0}×${s.height || 0}  ${sent} fps  ${(bytes * 8 / 1e6).toFixed(1)} Mbps  H.264 8 bits`); sent = bytes = 0;
+setInterval(() => { if (!running || ws?.readyState !== 1) return; if (performance.now() - heard > 5000) { ws.close(); return; } const s = track?.getSettings() || {}; say(`${s.width || 0}×${s.height || 0}  ${sent} fps  ${(bytes * 8 / 1e6).toFixed(1)} Mbps  H.264 8 bits`); sent = bytes = 0;
   navigator.getBattery?.().then(b => { live.power = { battery: Math.round(b.level * 100), charging: b.charging }; }); if (track) state(); }, 1000);
 if (!self.VideoEncoder || !self.VideoFrame) { say('Este navegador é antigo demais. No iPhone é preciso iOS 16.4 ou mais novo.'); $('go').disabled = true; }
 else if (!pc && !params.get('t')) { say('Abra o Fotograma no PC, vá em Conexões e leia o QR com a câmera do celular.'); $('bar').hidden = true; }

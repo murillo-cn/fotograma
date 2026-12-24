@@ -9,7 +9,7 @@ const asked = [], site = http.createServer((q, r) => { asked.push(q.url); const 
   for (let i = 0; i < 60; i++) { try { await call('snapshot'); break; } catch { await sleep(200); } }
   const p = await call('pairing'), url = p.browser.url; ok('QR aponta para o app web', p.webApp && url.startsWith('http://localhost:8099/#'), url.replace(/t=.*/, 't=…'));
   const b = await chromium.launch({ channel, args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
-  const open = async u => { const c = await b.newContext({ viewport: { width: 390, height: 844 } }), g = await c.newPage(); g.on('pageerror', e => ok('sem erro na página', false, e.message)); await g.goto(u); return g; };
+  const open = async (u, wait = 0) => { const c = await b.newContext({ viewport: { width: 390, height: 844 } }), g = await c.newPage(); await g.addInitScript(d => { const m = navigator.mediaDevices, o = m.getUserMedia.bind(m); let ok = !d; m.getUserMedia = async c => { if (!ok) { await new Promise(r => setTimeout(r, d)); ok = true; } return o(c); }; }, wait); g.on('pageerror', e => ok('sem erro na página', false, e.message)); await g.goto(u); return g; };
   const bad = await open(url.replace(/t=.{32}/, 't=' + '0'.repeat(32))); await sleep(3000); ok('chave errada não conecta', !(await event('connected'))); await bad.context().close();
   const fake = await open(url.replace(/fp=.{4}/, 'fp=0000')); await sleep(3000); ok('PC com outro certificado é recusado', !(await event('connected'))); await fake.context().close();
   const g = await open(url), c = await until(() => event('connected'), 20); ok('conecta sozinho ao abrir', !!c, c?.via);
@@ -19,5 +19,6 @@ const asked = [], site = http.createServer((q, r) => { asked.push(q.url); const 
   await call('control', { set: { width: 640, height: 480, fps: 30 } }); ok('PC controla o celular', await until(async () => (await event('state'))?.data.width === 640));
   await g.reload(); ok('reabrir reconecta', !!await until(async () => { const e = await event('connected'); return e && await event('stats') && e; }, 20));
   await g.context().close(); ok('fechar a página é percebido', !!await until(() => event('disconnected'), 15), (await event('disconnected'))?.reason);
+  const late = await open(url, 9000); ok('demorar para permitir a câmera não atrapalha', !!await until(async () => { const e = await event('connected'), s = await event('stats'); return e && s?.fps > 3 && s; }, 22)); await late.context().close();
   await b.close(); site.close();
 })().catch(e => { fails++; console.log('FALHA', e.message); }).finally(() => { console.log(`${n - fails}/${n} passaram`); process.exit(fails ? 1 : 0); });
