@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">Fotograma</string>
+    <string name="notification_channel">Transmissão de vídeo</string>
+    <string name="notification_title">Fotograma está no ar</string>
+    <string name="notification_text">A câmera está disponível para o seu computador</string>
+    <string name="notification_stop">Desligar</string>
+</resources>

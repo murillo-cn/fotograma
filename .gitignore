@@ -11,3 +11,4 @@ build/
 local.properties
 .svelte-kit/
 *.keystore
+__pycache__

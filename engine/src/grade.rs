@@ -176,6 +176,13 @@ pub struct Geometry {
     pub row1: [f32; 3],
 }
 
+impl Geometry {
+    /// Ponto da saída (0 a 1) -> ponto da imagem de origem (0 a 1).
+    pub fn source(&self, x: f32, y: f32) -> [f32; 2] {
+        [self.row0, self.row1].map(|r| (r[0] * (x - 0.5) + r[1] * (y - 0.5) + r[2]).clamp(0.0, 1.0))
+    }
+}
+
 impl Framing {
     pub fn sanitized(mut self) -> Self {
         clamp(&mut self.angle, -45.0, 45.0, 0.0);
@@ -360,6 +367,16 @@ mod tests {
     }
     fn near(a: (f32, f32), b: (f32, f32)) {
         assert!((a.0 - b.0).abs() < 1e-4 && (a.1 - b.1).abs() < 1e-4, "{a:?} != {b:?}");
+    }
+
+    #[test]
+    fn focus_point_maps_back_to_the_sensor() {
+        let near = |a: [f32; 2], b: [f32; 2]| assert!((a[0] - b[0]).abs() < 1e-4 && (a[1] - b[1]).abs() < 1e-4, "{a:?} {b:?}");
+        near(Framing::default().geometry(1920, 1080, 0).source(0.2, 0.3), [0.2, 0.3]);
+        // Girado 90° no sentido horário, o topo esquerdo da saída é o canto inferior esquerdo do sensor.
+        near(Framing::default().geometry(1920, 1080, 90).source(0.0, 0.0), [0.0, 1.0]);
+        near(Framing { mirror_h: true, ..Default::default() }.geometry(1920, 1080, 0).source(0.2, 0.3), [0.8, 0.3]);
+        near(Framing { zoom: 2.0, ..Default::default() }.geometry(1920, 1080, 0).source(0.0, 0.0), [0.25, 0.25]);
     }
 
     #[test]

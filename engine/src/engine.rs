@@ -79,6 +79,8 @@ struct Shared {
     preview_size: Mutex<(u32, u32)>,
     preview: Mutex<Option<PreviewFrame>>,
     preview_ready: Condvar,
+    /// Geometria do último quadro exibido, para achar no sensor o ponto clicado.
+    geometry: Mutex<Option<crate::grade::Geometry>>,
     /// Relógio do celular menos o do PC, em µs; `i64::MIN` até medir.
     clock_offset: AtomicI64,
     rtt_us: AtomicI64,
@@ -136,6 +138,7 @@ impl Engine {
             preview_size: Default::default(),
             preview: Default::default(),
             preview_ready: Condvar::new(),
+            geometry: Mutex::new(None),
             clock_offset: AtomicI64::new(i64::MIN),
             rtt_us: AtomicI64::new(0),
             dropped: AtomicU64::new(0),
@@ -185,6 +188,12 @@ impl Engine {
     /// Repassa um JSON de controle (`{"set": {...}}`) ao celular.
     pub fn send_control(&self, json: &str) -> bool {
         self.shared.control.lock().unwrap().as_ref().is_some_and(|s| s.send(proto::CONTROL, json.as_bytes()))
+    }
+
+    /// `x`,`y` vão de 0 a 1 na imagem exibida; o celular recebe o ponto na imagem original do sensor.
+    pub fn focus_point(&self, x: f32, y: f32) -> bool {
+        let Some(p) = self.shared.geometry.lock().unwrap().map(|g| g.source(x, y)) else { return false };
+        self.send_control(&json!({ "focusPoint": { "x": p[0], "y": p[1] } }).to_string())
     }
 
     pub fn connect_to(&self, address: Option<String>) {
@@ -687,6 +696,7 @@ impl Video {
         });
         result?;
         self.size = (geo.width, geo.height);
+        *shared.geometry.lock().unwrap() = Some(geo);
 
         let (mw, mh) = *shared.preview_size.lock().unwrap();
         if mw >= 16 && mh >= 16 {

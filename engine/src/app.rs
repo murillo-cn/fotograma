@@ -239,7 +239,7 @@ impl App {
                         "luts": self.lut_names(), "ui": ui, "recording": rec, "recordDir": dir })
             }
             "control" => json!(self.engine.send_control(&json!({ "set": args["set"] }).to_string())),
-            "focusPoint" => json!(self.engine.send_control(&json!({ "focusPoint": { "x": args["x"], "y": args["y"] } }).to_string())),
+            "focusPoint" => json!(self.engine.focus_point(args["x"].as_f64().unwrap_or(0.5) as f32, args["y"].as_f64().unwrap_or(0.5) as f32)),
             "connect" => { self.engine.connect_to(text("address").filter(|a| !a.trim().is_empty()).map(|a| proto::parse_address(&a)).transpose()?); Value::Null }
             "reconnect" => { self.engine.reconnect(); Value::Null }
             "approve" => { self.history.lock().unwrap().remove("approve"); self.engine.approve(args["ok"].as_bool() == Some(true)); Value::Null }
