@@ -1,0 +1,20 @@
+name: mac-sonda
+on: [workflow_dispatch]
+permissions: { contents: read }
+jobs:
+  sonda:
+    strategy: { fail-fast: false, matrix: { os: [macos-15, macos-26] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - run: |
+          sw_vers; uname -m; csrutil status; whoami
+          system_profiler SPDisplaysDataType | head -20
+          systemextensionsctl list || true
+          sudo sqlite3 "/Library/Application Support/com.apple.TCC/TCC.db" "select service,client,auth_value from access" | head -40 || true
+          sqlite3 "$HOME/Library/Application Support/com.apple.TCC/TCC.db" "select service,client,auth_value from access" | head -40 || true
+          sudo ls -la /Library/SystemExtensions || true
+          brew install --cask obs 2>&1 | tail -3
+          ls /Applications/OBS.app/Contents/Library/SystemExtensions || true
+          defaults read /Applications/OBS.app/Contents/Info.plist CFBundleShortVersionString
+          rustup target list --installed
