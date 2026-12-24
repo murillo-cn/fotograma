@@ -45,9 +45,15 @@ Só no macOS: `cd ios && ./build-ipa.sh`.
 | `cargo test` em `engine/` | protocolo, geometria, LUT, MP4, pareamento |
 | `python tests/render.py <cli>` | pixels do shader real contra valores calculados |
 | `python tests/e2e.py <cli> <ffmpeg.exe>` | celular simulado até a webcam lida por DirectShow |
+| `node tests/appweb.cjs` | app web até o motor, com `FOTOGRAMA_WEB=http://localhost:8099/ <cli> bridge 47990` aberto |
+| `node tests/safari.cjs mac\|ios <receptor>` | app web no Safari real (macOS); fluxo `safari` no GitHub |
 | `node tests/web.cjs` | modo navegador, com `<cli> bridge 47990` aberto |
 | `node tests/ui.cjs <pasta>` | interface ligada ao motor, com capturas de tela |
 
 `tests/phone_serve.py` mantém um celular simulado para desenvolver sem aparelho. Interface no navegador: `npm run dev` em `desktop/`, com `fotograma-cli bridge 47990`.
 
 Diagnóstico no programa instalado: `FOTOGRAMA_LOG=C:\caminho\log.txt` grava os eventos do motor.
+
+## Hospedar o app web
+
+A pasta `engine/web` é um site estático; publique em qualquer endereço HTTPS. Informe o endereço em `WEB_APP` (`engine/src/app.rs`) ou na variável `FOTOGRAMA_WEB`, com a barra final. O site só entrega a página: não recebe vídeo nem a chave do QR.

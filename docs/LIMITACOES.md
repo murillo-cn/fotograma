@@ -45,6 +45,10 @@ Esta versão foi testada em um Windows real de servidor, em máquina virtual sem
 - Não há descoberta automática na rede: use QR, endereço ou cabo.
 - Apple Log só nos modelos que o oferecem, com iOS 17. A estabilização óptica não é controlável.
 
-## Navegador
+## App web
 
-- H.264 de 8 bits, sem ISO, obturador, Kelvin ou foco manual na maioria dos aparelhos. O certificado local gera um aviso na primeira vez.
+- H.264 de 8 bits, sem ISO, obturador, Kelvin ou foco manual: o Safari não libera esses controles. Zoom, lanterna, lente e resolução funcionam quando o navegador os oferece.
+- A tela precisa ficar aberta. O iPhone pode pedir a permissão da câmera de novo a cada abertura.
+- Só Wi-Fi; não funciona pelo cabo.
+- Um celular por vez.
+- Testado no Safari do macOS e do simulador de iPhone, com câmera simulada pelo Safari. **Não testado em iPhone real**, nem o ícone na tela de início.

@@ -29,7 +29,7 @@ O estado do ajuste é só um conjunto de parâmetros: nada altera a captura ou a
 
 ## Protocolo
 
-Portas: 47800 (celular, TLS), 47801 (descoberta UDP), 47802 (PC espera celulares), 47803 (navegador, HTTPS).
+Portas: 47800 (celular, TLS), 47801 (descoberta UDP), 47802 (PC espera celulares), 47803 (página servida pelo PC, HTTPS), 47804 (app web, WebRTC em UDP).
 
 O celular é sempre o servidor TLS e os dois lados têm certificado próprio. As mensagens são `u8 tipo, u32 tamanho, conteúdo`; detalhes em `engine/src/proto.rs`.
 

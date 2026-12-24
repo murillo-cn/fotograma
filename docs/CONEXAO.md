@@ -20,9 +20,15 @@ Prefira 5 GHz ou 6 GHz. Para 4K, use cabo.
 - **Android:** ative **Opções do desenvolvedor > Depuração USB**, conecte o cabo e aceite o computador. É preciso ter o `adb` no PC (Android Platform Tools, no `PATH`).
 - **iPhone:** instale o *Dispositivos Apple* ou o iTunes, conecte e toque em **Confiar**.
 
-## Navegador
+## App web
 
-Aba **Pelo navegador**, leia o QR com a câmera do celular e aceite o aviso de certificado: ele é do seu próprio PC. Funciona com H.264 de 8 bits e os poucos controles que o navegador oferece.
+Sem instalar nada: em **Conexões > Sem instalar**, leia o QR com a câmera do celular, abra o link e permita a câmera. PC e celular precisam estar no mesmo Wi-Fi. No iPhone, iOS 16.4 ou mais novo.
+
+Para abrir sem o QR: **Compartilhar > Adicionar à Tela de Início**. O ícone guarda o endereço do PC; se o IP do PC mudar, leia o QR de novo e recrie o ícone (ou reserve o IP no roteador).
+
+A página vem de um site, mas o vídeo vai direto do celular ao PC, cifrado (WebRTC). O QR leva o endereço, a impressão digital do certificado e a chave deste PC depois do `#`, parte que o navegador não envia ao site. Quem tiver uma foto do QR e estiver na sua rede consegue se conectar.
+
+Funciona com H.264 de 8 bits e só com os controles que o navegador oferece. Sem um site configurado (veja [Desenvolvimento](DESENVOLVIMENTO.md)), a página sai do próprio PC e o celular mostra um aviso de certificado.
 
 ## Problemas comuns
 
