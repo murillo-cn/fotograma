@@ -512,6 +512,12 @@ static void camera_send(FGCamera *c, CVPixelBufferRef src) {
     OSStatus r = VTPixelTransferSessionTransferImage(c->transfer, src, dst);
     CMSampleBufferRef sample = NULL;
     CMSampleTimingInfo t = {CMTimeMake(1, 60), CMClockGetTime(CMClockGetHostTimeClock()), kCMTimeInvalid};
+    // A descrição precisa casar com o quadro, inclusive nas marcas de cor que a conversão anexa.
+    if (!r && (!c->format || !CMVideoFormatDescriptionMatchesImageBuffer(c->format, dst))) {
+        if (c->format) CFRelease(c->format);
+        c->format = NULL;
+        r = CMVideoFormatDescriptionCreateForImageBuffer(NULL, dst, &c->format);
+    }
     if (!r) r = CMSampleBufferCreateReadyWithImageBuffer(NULL, dst, c->format, &t, &sample);
     CFRelease(dst);
     if (r) {
@@ -532,7 +538,6 @@ void *fg_camera_new(const char *lock) {
         c->lock = fd;
         c->work = dispatch_queue_create("fotograma.webcam", dispatch_queue_attr_make_with_qos_class(DISPATCH_QUEUE_SERIAL, QOS_CLASS_USER_INTERACTIVE, 0));
         c->out = pool(kCVPixelFormatType_32BGRA, CAM_W, CAM_H);
-        CMVideoFormatDescriptionCreate(NULL, kCVPixelFormatType_32BGRA, CAM_W, CAM_H, NULL, &c->format);
         VTPixelTransferSessionCreate(NULL, &c->transfer);
         VTSessionSetProperty(c->transfer, kVTPixelTransferPropertyKey_ScalingMode, kVTScalingMode_Letterbox);
         VTSessionSetProperty(c->transfer, kVTPixelTransferPropertyKey_RealTime, kCFBooleanTrue);
@@ -576,6 +581,6 @@ void fg_camera_free(void *p) {
     if (c->lock >= 0) close(c->lock);
     if (c->in) CFRelease(c->in);
     CFRelease(c->out);
-    CFRelease(c->format);
+    if (c->format) CFRelease(c->format);
     CFRelease(c->transfer);
 }
