@@ -11,6 +11,21 @@ Fechar a janela mantém a webcam ligada na bandeja. Para encerrar: ícone da ban
 
 Desinstale em **Configurações > Aplicativos**. A webcam é removida junto. Presets e LUTs ficam em `%APPDATA%\Fotograma`.
 
+## macOS 13 ou mais novo (Apple Silicon e Intel)
+
+1. Abra `Fotograma_0.1.0_universal.dmg` e arraste o Fotograma para **Aplicativos**.
+2. O programa não tem assinatura paga da Apple. Na primeira abertura o macOS bloqueia: vá em **Ajustes do Sistema > Privacidade e Segurança** e clique em **Abrir Mesmo Assim**.
+3. Permita **Rede Local**. Sem isso o celular não conecta.
+
+**Para usar como webcam** é preciso o [OBS](https://obsproject.com/download), gratuito. A Apple só aceita câmera virtual de programa com assinatura paga, então o Fotograma envia a imagem pela câmera que o OBS instala.
+
+1. Instale o OBS em **Aplicativos**.
+2. No Fotograma, clique em **Ativar câmera**. O OBS abre e o macOS pede autorização para a extensão: aceite em **Ajustes do Sistema > Geral > Itens de Início e Extensões**.
+3. Feche o OBS. Ele não precisa ficar aberto.
+4. No Meet, Zoom ou outro, escolha **OBS Virtual Camera**. Reinicie os que já estavam abertos.
+
+Presets exportados vão para **Downloads** e as gravações para **Filmes/Fotograma**. Para encerrar: **Cmd+Q**. Fechar a janela mantém a webcam ligada.
+
 ## Android 10 ou mais novo
 
 1. Copie `Fotograma-0.1.0.apk` para o celular e abra.

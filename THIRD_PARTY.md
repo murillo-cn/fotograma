@@ -14,6 +14,7 @@ DroidVideo, OmniCam e OBS Studio foram só estudados. Nenhum código GPL faz par
 ## Dependências
 
 - Programa do Windows: textos completos em `THIRD_PARTY_LICENSES.txt`, gerado por `tools/licenses.py` e instalado com o programa. Principais: Tauri, windows-rs, rustls, ring, rcgen, serde, tungstenite, qrcode (MIT, Apache-2.0 ou ISC), Svelte (MIT) e a fonte Hanken Grotesk (OFL-1.1).
+- Programa do macOS: as mesmas bibliotecas, sem windows-rs, e frameworks da Apple. A câmera virtual do OBS é instalada pela pessoa e não é distribuída com o Fotograma.
 - App Android: AndroidX, Jetpack Compose, Kotlin, kotlinx.coroutines e ZXing core, todos Apache-2.0.
 - App iOS: apenas frameworks da Apple.
 - Instalador: NSIS (zlib). O WebView2 é baixado da Microsoft quando falta no Windows.

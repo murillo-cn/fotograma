@@ -28,6 +28,13 @@ Esta versão foi testada em um Windows real de servidor, em máquina virtual sem
 - O instalador precisa de internet só se faltar o WebView2, já presente no Windows 11 e no 10 atualizado.
 - Gravar original e com cor ao mesmo tempo em 4K depende da GPU. Quadros descartados pela gravação aparecem na tela.
 
+## macOS
+
+- A webcam depende da câmera virtual do OBS, instalada e autorizada uma vez, e aparece com o nome **OBS Virtual Camera**. O Fotograma e o OBS não podem usar essa câmera ao mesmo tempo.
+- A saída da webcam é sempre 1920×1080. Outras proporções ganham barras pretas. A gravação mantém a resolução original.
+- Programa sem assinatura paga da Apple: o macOS bloqueia a primeira abertura.
+- Conexão por cabo não foi testada no Mac.
+
 ## Android
 
 - Cada fabricante decide o que libera. ISO, obturador, Kelvin, foco manual, lentes e 60 fps aparecem desativados, com o motivo, quando o aparelho não entrega.

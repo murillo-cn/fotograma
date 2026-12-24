@@ -22,6 +22,16 @@ cd desktop && npm ci && npx tauri build --target x86_64-pc-windows-gnu
 
 No Linux também é preciso `libayatana-appindicator3-dev` e `rustup target add x86_64-pc-windows-gnu`. O instalador sai em `desktop/src-tauri/target/x86_64-pc-windows-gnu/release/bundle/nsis/`.
 
+## macOS
+
+Requisitos: Xcode, Rust e Node.js 20+.
+
+```bash
+cd desktop && npm ci && npx tauri build --target universal-apple-darwin
+```
+
+A versão universal pede `rustup target add x86_64-apple-darwin aarch64-apple-darwin`. O motor usa `engine/src/mac/` (Metal, VideoToolbox, AVFoundation e a câmera do OBS). Os shaders Metal são gerados do HLSL: depois de mudar o HLSL, rode `engine/shaders/gerar-metal.sh` (glslang e spirv-cross).
+
 ## Android
 
 JDK 17 e Android SDK 36:
@@ -48,6 +58,8 @@ Só no macOS: `cd ios && ./build-ipa.sh`.
 | `node tests/appweb.cjs` | app web até o motor, com `FOTOGRAMA_WEB=http://localhost:8099/ <cli> bridge 47990` aberto |
 | `node tests/safari.cjs mac\|ios <receptor>` | app web no Safari real (macOS); fluxo `safari` no GitHub |
 | `node tests/web.cjs` | modo navegador, com `<cli> bridge 47990` aberto |
+| `bash tests/app-mac.sh` | app instalado no macOS, da descoberta à imagem; fluxo `mac` no GitHub |
+| `bash tests/obs-mac.sh` e `FG_CAM="OBS Virtual Camera" python3 tests/e2e.py <cli> ffmpeg` | webcam no Mac pela câmera real do OBS; fluxo `mac-obs`. **Só em Mac descartável com SIP desligado** |
 | `node tests/ui.cjs <pasta>` | interface ligada ao motor, com capturas de tela |
 
 `tests/phone_serve.py` mantém um celular simulado para desenvolver sem aparelho. Interface no navegador: `npm run dev` em `desktop/`, com `fotograma-cli bridge 47990`.
