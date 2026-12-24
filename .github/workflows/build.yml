@@ -39,6 +39,6 @@ jobs:
       - run: |
           cd ios
           id=$(xcrun simctl list devices available -j | python3 -c "import json,sys; print(next(d['udid'] for v in json.load(sys.stdin)['devices'].values() for d in v if 'iPhone' in d['name']))")
-          xcodebuild test -project Fotograma.xcodeproj -scheme Fotograma -destination "id=$id" CODE_SIGNING_ALLOWED=NO
+          xcodebuild test -project Fotograma.xcodeproj -scheme Fotograma -destination "id=$id" CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO
       - uses: actions/upload-artifact@v4
         with: { name: ipa-ios-sem-assinatura, path: ios/build/*.ipa }

@@ -200,6 +200,8 @@ final class Server {
         }
     }
 
+    func stop() { queue.sync { listener?.stateUpdateHandler = nil; listener?.cancel(); listener = nil; bridge?.close(); client?.connection.cancel(); client = nil } }
+
     func drop() { queue.async { [self] in bridge?.close(); client?.connection.cancel() } }
 
     /// Liga duas conexões TCP: PC ⇄ servidor TLS local. O conteúdo passa cifrado.
