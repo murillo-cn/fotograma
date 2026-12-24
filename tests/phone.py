@@ -8,7 +8,7 @@ def encode(w, h, fps, codec="h264", seconds=2, bits=8, mbps=12, src=None):
                   f"color=white:s={w//2}x{h//2}:r={fps}[d];[a][b]hstack[t];[c][d]hstack[u];[t][u]vstack")
     enc = {"h264": ["-c:v", "libx264", "-x264-params", f"aud=1:keyint={fps}:scenecut=0", "-bsf:v", "h264_metadata=aud=insert"],
            "hevc": ["-c:v", "libx265", "-x265-params", f"aud=1:repeat-headers=1:keyint={fps}:scenecut=0:log-level=none"]}[codec]
-    r = subprocess.run(["ffmpeg", "-v", "error", "-filter_complex", src+",scale=out_color_matrix=bt709:out_range=tv", "-t", str(seconds), *enc, "-bf", "0",
+    r = subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-filter_complex", src+",scale=out_color_matrix=bt709:out_range=tv", "-t", str(seconds), *enc, "-bf", "0",
         "-preset", "ultrafast", "-tune", "zerolatency", "-b:v", f"{mbps}M", "-pix_fmt", "yuv420p10le" if bits == 10 else "yuv420p", "-f", codec, "-"], capture_output=True, check=True)
     aud = b"\0\0\0\1\x09" if codec == "h264" else b"\0\0\0\1\x46\x01"
     out = []

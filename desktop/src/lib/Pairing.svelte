@@ -1,0 +1,45 @@
+<script>
+  import { call } from "./api.js";
+  let { usb, connected, listening, camera, close } = $props();
+  let mode = $state("app"), data = $state(null), phones = $state([]), address = $state(""), error = $state("");
+  const load = async () => { data = await call("pairing"); phones = await call("phones"); };
+  load();
+  const connect = async () => { error = ""; try { await call("connect", { address }); if (address) close(); } catch (e) { error = e; } };
+  let dialog; $effect(() => { dialog.showModal(); });
+</script>
+<dialog bind:this={dialog} onclose={close} onclick={(e) => e.target === dialog && dialog.close()}>
+  <div class="in">
+  <h2>Conectar um celular</h2>
+  <div class="cols">
+    <div class="qr">
+      <div class="seg"><button class:on={mode === "app"} onclick={() => (mode = "app")}>App Fotograma</button><button class:on={mode === "browser"} onclick={() => (mode = "browser")}>Pelo navegador</button></div>
+      <div class="code">{#if data?.[mode].svg}{@html data[mode].svg}{:else}<p>{data ? "Sem rede local. Use o cabo USB ou conecte o PC ao Wi-Fi." : ""}</p>{/if}</div>
+      {#if mode === "app"}<p>No app, toque em <b>Conectar por QR</b>. PC e celular precisam estar na mesma rede.</p>
+      {:else}<p>Aponte a câmera do celular e abra o link. O aviso de certificado é esperado: a conexão é cifrada com a chave deste PC. Toque em <b>Avançado</b> e continue. No iPhone, requer iOS 16.4.</p>{/if}
+    </div>
+    <div class="side">
+      <h3>Cabo USB</h3>
+      <p>{#if usb?.unauthorized}Celular detectado. Toque em <b>Permitir depuração USB</b> na tela dele.
+        {:else if usb?.devices}Celular Android detectado no cabo.
+        {:else if usb && !usb.adb}Android por USB precisa do <b>adb</b> (Platform-Tools do Google). iPhone precisa do app Dispositivos Apple.
+        {:else}Conecte o cabo, abra o app e ative a depuração USB (Android).{/if}</p>
+      <h3>Endereço manual</h3>
+      <form onsubmit={(e) => { e.preventDefault(); connect(); }}><input type="text" bind:value={address} placeholder="192.168.0.12" aria-label="Endereço do celular" /><button class="btn">Conectar</button></form>
+      {#if error}<p class="err">{error}</p>{/if}
+      <button class="text auto" onclick={() => { address = ""; connect(); }}>Voltar à busca automática</button>
+      {#if phones.length}<h3>Celulares pareados</h3>
+        <ul>{#each phones as p}<li><span>{p.name}{p.fingerprint === connected ? " (conectado)" : ""}</span><button class="text" onclick={async () => { await call("forget", { fingerprint: p.fingerprint }); load(); }}>Esquecer</button></li>{/each}</ul>{/if}
+      {#if listening?.errors?.length}<p class="err">{listening.errors.join(". ")}</p>{/if}
+      {#if camera?.error}<p class="err">Webcam virtual: {camera.error}</p>{/if}
+    </div>
+  </div>
+  <div class="end"><button class="btn main" onclick={() => dialog.close()}>Fechar</button></div>
+  </div>
+</dialog>
+<style>
+  dialog { margin: auto; width: 680px; background: var(--panel); color: inherit; border: 1px solid var(--rail); border-radius: 8px; padding: 0; } dialog::backdrop { background: rgba(0, 0, 0, .6); }
+  .in { padding: 20px 22px; } h2 { font-size: 17px; font-weight: 600; margin-bottom: 14px; } h3 { font-size: 13px; font-weight: 600; margin: 16px 0 4px; } h3:first-child { margin-top: 0; }
+  .cols { display: grid; grid-template-columns: 260px 1fr; gap: 26px; } p { color: var(--mid); } b { color: var(--text); font-weight: 600; }
+  .code { background: #fff; border-radius: 6px; margin: 10px 0; aspect-ratio: 1; display: grid; place-items: center; overflow: hidden; } .code p { color: #333; padding: 24px; text-align: center; } .code :global(svg) { width: 100%; height: 100%; }
+  form { display: flex; gap: 6px; } .auto { margin-top: 6px; } .err { color: var(--warn); margin-top: 6px; } ul { padding: 0; list-style: none; } li { display: flex; justify-content: space-between; padding: 4px 0; } .end { display: flex; justify-content: flex-end; margin-top: 16px; }
+</style>

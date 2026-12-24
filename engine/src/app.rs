@@ -68,7 +68,7 @@ pub struct App {
 
 /// Aparelho "nenhum": ajustes feitos antes de conectar.
 const DEFAULT_DEVICE: &str = "default";
-const STICKY: [&str; 14] = ["connected", "disconnected", "searching", "hello", "state", "stats", "decoder", "decodeError", "gpu", "codecs", "listening", "fatal", "usb", "camera"];
+const STICKY: [&str; 16] = ["approve", "pairing", "connected", "disconnected", "searching", "hello", "state", "stats", "decoder", "decodeError", "gpu", "codecs", "listening", "fatal", "usb", "camera"];
 
 impl App {
     pub fn start(address: Option<String>, sink: EventSink) -> Result<Arc<Self>, String> {
@@ -89,8 +89,8 @@ impl App {
                 {
                     let mut h = history.lock().unwrap();
                     match kind.as_str() {
-                        "connected" => ["disconnected", "searching", "stats", "decodeError"].iter().for_each(|k| { h.remove(*k); }),
-                        "disconnected" => ["connected", "hello", "state", "stats", "decoder", "decodeError"].iter().for_each(|k| { h.remove(*k); }),
+                        "connected" => ["disconnected", "searching", "stats", "decodeError", "approve", "pairing"].iter().for_each(|k| { h.remove(*k); }),
+                        "disconnected" => ["connected", "hello", "state", "stats", "decoder", "decodeError", "approve", "pairing"].iter().for_each(|k| { h.remove(*k); }),
                         "decoder" => { h.remove("decodeError"); }
                         _ => {}
                     }
@@ -242,7 +242,7 @@ impl App {
             "focusPoint" => json!(self.engine.send_control(&json!({ "focusPoint": { "x": args["x"], "y": args["y"] } }).to_string())),
             "connect" => { self.engine.connect_to(text("address").filter(|a| !a.trim().is_empty()).map(|a| proto::parse_address(&a)).transpose()?); Value::Null }
             "reconnect" => { self.engine.reconnect(); Value::Null }
-            "approve" => { self.engine.approve(args["ok"].as_bool() == Some(true)); Value::Null }
+            "approve" => { self.history.lock().unwrap().remove("approve"); self.engine.approve(args["ok"].as_bool() == Some(true)); Value::Null }
             "phones" => json!(identity::phones().iter().map(|p| json!({ "fingerprint": p.fingerprint, "name": p.name, "address": p.address })).collect::<Vec<_>>()),
             "forget" => { identity::forget(&need("fingerprint")?); self.engine.reconnect(); Value::Null }
             "pairing" => self.pairing(),

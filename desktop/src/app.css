@@ -1,0 +1,23 @@
+:root {
+  --bg: #161616; --panel: #1b1b1b; --raise: #2a2a29; --deep: #101010; --line: #272726; --rail: #3a3a38;
+  --text: #e4e4e1; --mid: #a3a39f; --dim: #787874; --warn: #d9a441; --rec: #e0483e; --ok: #7fae86;
+  font: 13px/1.35 "Hanken Grotesk Variable", "Segoe UI", sans-serif; color: var(--text); background: var(--bg); color-scheme: dark;
+}
+* { box-sizing: border-box; margin: 0; }
+body { height: 100vh; overflow: hidden; user-select: none; }
+#app { height: 100%; }
+button, input, select { font: inherit; color: inherit; }
+button { background: none; border: 0; padding: 0; cursor: pointer; }
+button:disabled { cursor: default; opacity: .4; }
+:focus-visible { outline: 1.5px solid #9a9a95; outline-offset: 1px; }
+.btn { height: 28px; padding: 0 12px; border-radius: 4px; background: var(--raise); white-space: nowrap; }
+.btn:hover:not(:disabled) { background: #353533; }
+.btn.main { background: var(--text); color: #141414; font-weight: 600; }
+.btn.main:hover:not(:disabled) { background: #fff; }
+.text { color: var(--dim); } .text:hover:not(:disabled) { color: var(--text); }
+select, input[type="text"] { height: 28px; background: var(--deep); border: 1px solid var(--rail); border-radius: 4px; padding: 0 8px; width: 100%; min-width: 0; }
+input[type="checkbox"] { accent-color: #cfcfca; width: 14px; height: 14px; margin: 0; }
+input, .selectable { user-select: text; }
+::-webkit-scrollbar { width: 9px; } ::-webkit-scrollbar-thumb { background: #333331; border: 2px solid var(--panel); border-radius: 5px; }
+@media (min-width: 2400px) { :root { font-size: 15px; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
