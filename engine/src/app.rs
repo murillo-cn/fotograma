@@ -66,6 +66,8 @@ pub struct App {
     dir: PathBuf,
 }
 
+/// Endereço público do app web (pasta `engine/web`). Vazio: a página sai deste PC, com aviso de certificado.
+const WEB_APP: &str = "";
 /// Aparelho "nenhum": ajustes feitos antes de conectar.
 const DEFAULT_DEVICE: &str = "default";
 const STICKY: [&str; 16] = ["approve", "pairing", "connected", "disconnected", "searching", "hello", "state", "stats", "decoder", "decodeError", "gpu", "codecs", "listening", "fatal", "usb", "camera"];
@@ -221,8 +223,13 @@ impl App {
                 .map(|c| c.render::<qrcode::render::svg::Color>().min_dimensions(240, 240).quiet_zone(true).build())
         };
         let app = host.as_ref().map(|h| format!("fotograma://pair?h={h}&p={}&fp={}&t={t}", proto::LISTEN_PORT, self.engine.fingerprint));
-        let page = host.as_ref().map(|h| format!("https://{h}:{}/?t={t}", web::PORT));
-        json!({ "host": host, "pc": name, "app": { "url": app, "svg": app.as_deref().and_then(qr) }, "browser": { "url": page, "svg": page.as_deref().and_then(qr) } })
+        // O que vem depois do # nunca chega ao site: a chave só existe no QR, no celular e neste PC.
+        let site = std::env::var("FOTOGRAMA_WEB").ok().or((!WEB_APP.is_empty()).then(|| WEB_APP.to_string()));
+        let page = host.as_ref().map(|h| match &site {
+            Some(s) => format!("{s}#h={h}&p={}&fp={}&t={t}", crate::rtc::PORT, self.engine.fingerprint),
+            None => format!("https://{h}:{}/?t={t}", web::PORT),
+        });
+        json!({ "host": host, "pc": name, "app": { "url": app, "svg": app.as_deref().and_then(qr) }, "webApp": site.is_some(), "browser": { "url": page, "svg": page.as_deref().and_then(qr) } })
     }
 
     /// Porta única entre interface e motor.

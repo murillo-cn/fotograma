@@ -1,4 +1,5 @@
 <!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title>Fotograma</title>
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Fotograma"><meta name="theme-color" content="#0d0d0d"><link rel="apple-touch-icon" href="icone.png"><link rel="icon" href="icone.png">
 <style>
 *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
 body{background:#0d0d0d;color:#e8e8e6;font:15px/1.4 system-ui,sans-serif;height:100dvh;overflow:hidden}
@@ -8,13 +9,16 @@ video.front{transform:scaleX(-1)}
 select,button{height:44px;border:0;border-radius:6px;background:#2a2a29;color:inherit;font:inherit;padding:0 14px}
 button.go{background:#e8e8e6;color:#111;font-weight:600;flex:1;min-width:120px}
 #info{position:fixed;top:calc(10px + env(safe-area-inset-top));left:14px;right:14px;font-variant-numeric:tabular-nums;text-shadow:0 1px 3px #000}
-label{display:flex;gap:8px;align-items:center;width:100%}input[type=range]{flex:1;accent-color:#e8e8e6;height:32px}[hidden]{display:none!important}
+label{display:flex;gap:8px;align-items:center;width:100%}input[type=range]{flex:1;accent-color:#e8e8e6;height:32px}#dica{position:fixed;left:16px;right:16px;top:calc(44px + env(safe-area-inset-top));height:auto;padding:12px 14px;text-align:left}[hidden]{display:none!important}
 </style>
 <video id="v" playsinline muted autoplay></video><div id="info">Toque em Iniciar e permita o uso da câmera.</div>
+<button id="dica" hidden>Para abrir sem o QR: Compartilhar, Adicionar à Tela de Início. Toque para fechar.</button>
 <div id="bar"><label id="zl" hidden>Zoom<input id="zoom" type="range" step="0.1"></label><select id="cam" hidden aria-label="Câmera"></select><select id="res" aria-label="Qualidade"><option value="1920x1080x30">1080p 30</option><option value="1920x1080x60">1080p 60</option><option value="3840x2160x30">4K 30</option><option value="1280x720x30">720p 30</option></select><button class="go" id="go">Iniciar</button></div>
 <script>
 'use strict';
 const $ = i => document.getElementById(i), v = $('v'), info = $('info'), params = new URLSearchParams(location.search);
+// App web: o QR traz o PC depois do #, parte que o navegador nunca manda ao site. Fica no endereço para o ícone da tela de início guardar.
+const pc = location.hash.length > 1 ? Object.fromEntries(new URLSearchParams(location.hash.slice(1))) : null;
 const say = t => { info.textContent = t; };
 let id = localStorage.fg; if (!id) id = localStorage.fg = [...crypto.getRandomValues(new Uint8Array(12))].map(b => b.toString(16).padStart(2, '0')).join('');
 let ws, stream, track, encoder, running = false, forceKey = true, lens = '', lock, sent = 0, bytes = 0, dropped = 0, bitrate = 12, size = '', retry, epoch = 0, codecs = 0;
@@ -25,6 +29,30 @@ function send(kind, body) {
   const m = new Uint8Array(1 + body.byteLength); m[0] = kind; m.set(new Uint8Array(body.buffer || body, body.byteOffset || 0, body.byteLength), 1); ws.send(m);
 }
 const json = (kind, o) => send(kind, new TextEncoder().encode(JSON.stringify(o)));
+
+/** Canal WebRTC com cara de WebSocket. O PC não precisa receber nossa oferta: a chave do QR já autentica os dois lados. */
+class Direct {
+  readyState = 0; pc = new RTCPeerConnection({ iceServers: [] });
+  constructor() {
+    this.dc = this.pc.createDataChannel('fotograma'); this.dc.binaryType = 'arraybuffer';
+    this.dc.onopen = () => { this.readyState = 1; const hi = new TextEncoder().encode('0' + pc.t + id); this.send(hi); this.onopen(); };
+    this.dc.onmessage = e => this.onmessage(e); this.dc.onclose = () => this.close();
+    this.pc.onconnectionstatechange = () => { const s = this.pc.connectionState; clearTimeout(this.lost); if (s === 'failed') this.close(); else if (s === 'disconnected') this.lost = setTimeout(() => this.close(), 2500); };
+    this.lost = setTimeout(() => this.readyState || this.close(), 8000);
+    this.dial().catch(e => { say('Conexão: ' + e.message); this.close(); });
+  }
+  async dial() {
+    await this.pc.setLocalDescription(await this.pc.createOffer());
+    const fp = pc.fp.toUpperCase().match(/../g).join(':');
+    await this.pc.setRemoteDescription({ type: 'answer', sdp: ['v=0', 'o=- 1 1 IN IP4 0.0.0.0', 's=-', 't=0 0', 'a=ice-lite', 'a=group:BUNDLE 0', 'm=application 9 UDP/DTLS/SCTP webrtc-datachannel', 'c=IN IP4 0.0.0.0', 'a=mid:0', 'a=ice-ufrag:fotograma', 'a=ice-pwd:' + pc.t, 'a=fingerprint:sha-256 ' + fp, 'a=setup:passive', 'a=sctp-port:5000', 'a=max-message-size:65536',
+      ...pc.h.split(',').map((h, i) => `a=candidate:${i + 1} 1 udp ${2130706431 - i} ${h} ${pc.p} typ host`), 'a=end-of-candidates', ''].join('\r\n') });
+  }
+  get bufferedAmount() { return this.dc.bufferedAmount; }
+  send(m) { // pedaços de até 48 KB; o primeiro byte diz se é o último
+    for (let at = 0; at < m.length; at += 48000) { const part = m.subarray(at, at + 48000), b = new Uint8Array(part.length + 1); b[0] = at + 48000 >= m.length ? 1 : 0; b.set(part, 1); this.dc.send(b); }
+  }
+  close() { clearTimeout(this.lost); if (this.readyState === 3) return; this.readyState = 3; this.pc.close(); this.onclose?.(); }
+}
 
 async function open() {
   const [w, h, fps] = $('res').value.split('x').map(Number);
@@ -117,16 +145,17 @@ async function start() {
     v.requestVideoFrameCallback(tick);
   }
 }
-function stop() { running = false; loop++; epoch++; stream?.getTracks().forEach(t => t.stop()); v.srcObject = null; $('go').textContent = 'Iniciar'; lock?.release(); ws?.close(); ws = null; }
+function stop() { running = false; loop++; epoch++; stream?.getTracks().forEach(t => t.stop()); v.srcObject = null; $('go').textContent = 'Iniciar'; lock?.release(); const w = ws; ws = null; w?.close(); }
 
 function connect() {
   clearTimeout(retry); if (!running) return;
-  ws = new WebSocket('wss://' + location.host + '/ws?t=' + params.get('t') + '&id=' + id); ws.binaryType = 'arraybuffer';
+  if (pc) ws = new Direct();
+  else { ws = new WebSocket('wss://' + location.host + '/ws?t=' + params.get('t') + '&id=' + id); ws.binaryType = 'arraybuffer'; }
   ws.onopen = async () => { say('Conectado'); await start(); };
   ws.onmessage = e => { const b = new Uint8Array(e.data), body = b.slice(1);
     if (b[0] === 0x20) { const m = new Uint8Array(16); m.set(body.subarray(0, 8)); new DataView(m.buffer).setBigInt64(8, BigInt(now()), true); send(0x21, m); }
     else if (b[0] === 3) { const m = JSON.parse(new TextDecoder().decode(body)); if (m.keyframe) forceKey = true; if (m.set) control(m.set); } };
-  ws.onclose = () => { if (!running) return; say('Reconectando ao computador…'); retry = setTimeout(connect, 1000); };
+  const mine = ws; ws.onclose = () => { if (!running || mine !== ws) return; say(pc ? 'Procurando o computador… Confira se o Fotograma está aberto e se os dois estão no mesmo Wi-Fi.' : 'Reconectando ao computador…'); retry = setTimeout(connect, 1000); };
 }
 $('go').onclick = () => { if (running) { stop(); say('Transmissão parada.'); } else { running = true; connect(); } };
 $('cam').onchange = e => { lens = e.target.value; running && start(); }; $('res').onchange = () => running && start(); $('zoom').oninput = e => control({ zoom: +e.target.value });
@@ -134,4 +163,8 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && ru
 setInterval(() => { if (!running || ws?.readyState !== 1) return; const s = track?.getSettings() || {}; say(`${s.width || 0}×${s.height || 0}  ${sent} fps  ${(bytes * 8 / 1e6).toFixed(1)} Mbps  H.264 8 bits`); sent = bytes = 0;
   navigator.getBattery?.().then(b => { live.power = { battery: Math.round(b.level * 100), charging: b.charging }; }); if (track) state(); }, 1000);
 if (!self.VideoEncoder || !self.VideoFrame) { say('Este navegador é antigo demais. No iPhone é preciso iOS 16.4 ou mais novo.'); $('go').disabled = true; }
+else if (!pc && !params.get('t')) { say('Abra o Fotograma no PC, vá em Conexões e leia o QR com a câmera do celular.'); $('bar').hidden = true; }
+else if (pc) $('go').click(); // o QR já foi o pedido para conectar
+if (pc && /iPhone|iPad/.test(navigator.userAgent) && !navigator.standalone && !localStorage.dica) { const d = $('dica'); d.hidden = false; d.onclick = () => { d.hidden = true; localStorage.dica = 1; }; }
+window.addEventListener('hashchange', () => location.reload());
 </script></html>

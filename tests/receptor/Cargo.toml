@@ -1,0 +1,13 @@
+[package]
+name = "receptor"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+# O mesmo rtc.rs do motor, sem Windows: recebe o app web e salva o H.264.
+[dependencies]
+str0m = { version = "0.26", default-features = false, features = ["rust-crypto"] }
+str0m-rust-crypto = "0.7"
+socket2 = "0.6"
+ring = "0.17"
+rcgen = { version = "0.13", default-features = false, features = ["ring", "crypto"] }

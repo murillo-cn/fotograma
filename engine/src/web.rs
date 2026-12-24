@@ -100,6 +100,27 @@ fn handle(sock: TcpStream, config: Arc<ServerConfig>, token: &str) -> io::Result
     }
 }
 
+/// App web: o mesmo protocolo por WebRTC.
+pub struct RtcLink {
+    pub fingerprint: String,
+    pub session: crate::rtc::Session,
+}
+
+impl Link for RtcLink {
+    fn fingerprint(&self) -> &str {
+        &self.fingerprint
+    }
+    fn handshake(&mut self, _: &mut dyn FnMut(Pairing)) -> Result<Message, String> {
+        self.read().map_err(|e| e.to_string())
+    }
+    fn sender(&self) -> Sender {
+        Sender(self.session.outbox.clone())
+    }
+    fn read(&mut self) -> io::Result<Message> {
+        Connection::decode(self.session.next()?)
+    }
+}
+
 impl Link for WebLink {
     fn fingerprint(&self) -> &str {
         &self.fingerprint

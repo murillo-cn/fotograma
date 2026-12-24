@@ -44,6 +44,19 @@ pub fn verification_code(a: &str, b: &str) -> String {
     format!("{:06}", n % 1_000_000)
 }
 
+/// Chave do QR deste PC, criada uma vez.
+pub fn web_token() -> Result<String, String> {
+    let path = data_dir().join("web.key");
+    if let Some(t) = std::fs::read_to_string(&path).ok().filter(|t| t.len() == 32 && t.bytes().all(|b| b.is_ascii_hexdigit())) {
+        return Ok(t);
+    }
+    let mut raw = [0u8; 16];
+    ring::rand::SecureRandom::fill(&ring::rand::SystemRandom::new(), &mut raw).map_err(|_| "Sem gerador aleatório")?;
+    let token: String = raw.iter().map(|b| format!("{b:02x}")).collect();
+    std::fs::write(&path, &token).map_err(|e| e.to_string())?;
+    Ok(token)
+}
+
 pub fn computer_name() -> String {
     std::env::var("COMPUTERNAME").unwrap_or_else(|_| "PC".into())
 }

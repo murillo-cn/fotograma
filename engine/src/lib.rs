@@ -10,6 +10,7 @@ pub mod mp4;
 pub mod nv12;
 pub mod proto;
 pub mod record;
+pub mod rtc;
 pub mod shm;
 pub mod usb;
 pub mod web;

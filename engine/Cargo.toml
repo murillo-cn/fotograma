@@ -40,6 +40,10 @@ rustls = { version = "0.23", default-features = false, features = ["ring", "std"
 rcgen = { version = "0.13", default-features = false, features = ["ring", "crypto"] }
 ring = "0.17"
 tungstenite = { version = "0.24", default-features = false, features = ["handshake"] }
+# App web: WebRTC sem servidor de sinalização. Criptografia em Rust puro, sem cmake/nasm.
+str0m = { version = "0.26", default-features = false, features = ["rust-crypto"] }
+str0m-rust-crypto = "0.7"
+socket2 = "0.6"
 qrcode = { version = "0.14", default-features = false, features = ["svg"] }
 
 [profile.release]

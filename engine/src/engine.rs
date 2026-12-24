@@ -31,7 +31,7 @@ enum Job {
 
 enum Incoming {
     Native(TcpStream, SocketAddr, Instant),
-    Web(web::WebLink, String),
+    Web(Box<dyn proto::Link>, String),
 }
 
 /// Opções que afetam só o monitor ou só a saída, nunca o preset.
@@ -121,9 +121,8 @@ impl Engine {
         let shm = shm::Shm::create()?;
         let identity = identity::Identity::load_or_create().map_err(|e| format!("Não foi possível criar a identidade do PC: {e}"))?;
         let tls = identity.client_config()?;
-        let mut raw = [0u8; 16];
-        ring::rand::SecureRandom::fill(&ring::rand::SystemRandom::new(), &mut raw).map_err(|_| "Sem gerador aleatório")?;
-        let token: String = raw.iter().map(|b| format!("{b:02x}")).collect();
+        // Guardada, para o ícone na tela de início do celular continuar valendo.
+        let token = identity::web_token()?;
         let fingerprint = identity.fingerprint.clone();
         let shared = Arc::new(Shared {
             events,
@@ -163,9 +162,16 @@ impl Engine {
             }
             Err(e) => problems.push(format!("Porta {} em uso: {e}", proto::LISTEN_PORT)),
         }
+        let rtc_tx = incoming_tx.clone();
         let tx = Mutex::new(incoming_tx);
         if let Err(e) = web::serve(&identity, token.clone(), move |link, from| {
-            let _ = tx.lock().unwrap().send(Incoming::Web(link, from));
+            let _ = tx.lock().unwrap().send(Incoming::Web(Box::new(link), from));
+        }) {
+            problems.push(e);
+        }
+        if let Err(e) = crate::rtc::serve(identity.cert.to_vec(), identity.key.clone(), token.clone(), proto::local_ipv4, move |s| {
+            let from = s.from.to_string();
+            let _ = rtc_tx.send(Incoming::Web(Box::new(web::RtcLink { fingerprint: format!("web-{}", s.id), session: s }), from));
         }) {
             problems.push(e);
         }
@@ -286,7 +292,7 @@ impl Network {
         let mut waiting = None;
         loop {
             let result = match waiting.take().or_else(|| self.next_incoming(Duration::ZERO)) {
-                Some(Incoming::Web(link, from)) => self.receive(Box::new(link), &from, Route::Browser),
+                Some(Incoming::Web(link, from)) => self.receive(link, &from, Route::Browser),
                 Some(Incoming::Native(sock, from, _)) => {
                     let from = from.to_string();
                     self.shared.status("Um celular está se conectando…");
