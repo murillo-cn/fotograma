@@ -12,7 +12,7 @@ Esta versão foi construída sem acesso a Windows físico, GPU ou celulares.
 | GPU NVIDIA, decodificação por hardware, HEVC e 10 bits no PC | Não testados. Os shaders de 10 bits, HLG e Log foram conferidos com quadros sintéticos |
 | Gravação com cor | Não testada: o Wine não tem codificador. O erro é informado na tela |
 | App Android | Compilado, 11 testes unitários, e executado no emulador do Android 13 com câmera emulada: pareamento por QR (link) e por código, transmissão até a webcam, troca de lente e resolução, controles e reconexão. **Não testado em celular real**: HEVC, HLG, 60 fps e 4K, codificador de hardware, leitura do QR pela câmera e efeito óptico dos controles |
-| App iPhone | **Nunca compilado no Xcode nem executado.** A sintaxe foi verificada e o protocolo passou nos testes em Linux; AVFoundation, VideoToolbox e TLS só existem no macOS. Espere ajustes na primeira compilação |
+| App iPhone | Compila no Xcode e passa em 9 testes no simulador: certificado, TLS, pareamento, reconhecimento do PC, envio de vídeo e conexão iniciada pelo QR. **Não testado em iPhone real**: câmera, lentes, ISO, obturador, Kelvin, foco, HEVC, 10 bits, Apple Log e leitura do QR (o simulador não tem câmera) |
 
 ## Não implementado
 

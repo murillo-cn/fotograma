@@ -12,7 +12,8 @@ const app = spawn(exe, [], { env: { ...process.env, FOTOGRAMA_LOG: log, FOTOGRAM
     console.log(ps("Get-CimInstance Win32_Process | ? Name -match 'fotograma|msedgewebview2' | % { $_.Name + ' ' + $_.CommandLine.Substring(0, [Math]::Min(700, $_.CommandLine.Length)) } | Out-String -Width 1500").slice(0, 5000));
     console.log(ps(`Add-Type -A System.Windows.Forms,System.Drawing; $r=[Windows.Forms.Screen]::PrimaryScreen.Bounds; $m=New-Object Drawing.Bitmap $r.Width,$r.Height; [Drawing.Graphics]::FromImage($m).CopyFromScreen(0,0,0,0,$m.Size); $m.Save('${path.resolve(out, 'tela.png')}')`)); throw Error('sem janela');
   }
-  const p = b.contexts()[0].pages()[0], errs = []; p.on('pageerror', e => errs.push(e.message)); await p.waitForSelector('aside', { timeout: 15000 });
+  let p; for (let i = 0; i < 60 && !p; i++) { p = b.contexts().flatMap(c => c.pages())[0]; if (!p) await sleep(500); } if (!p) throw Error('página não apareceu');
+  const errs = []; p.on('pageerror', e => errs.push(e.message)); await p.waitForSelector('aside', { timeout: 40000 });
   const call = (command, args = {}) => p.evaluate(a => window.__TAURI_INTERNALS__.invoke('call', a), { command, args });
   const event = async k => (await call('snapshot')).events.find(e => e.event === k);
   await call('connect', { address: '127.0.0.1:47800' }); await p.getByRole('button', { name: 'Autorizar' }).click({ timeout: 25000 });

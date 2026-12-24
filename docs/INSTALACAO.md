@@ -21,6 +21,17 @@ Desinstale em **Configurações > Aplicativos**. A webcam é removida junto. Pre
 
 A Apple exige assinatura, e o app só compila no macOS.
 
-- **Com Mac:** `brew install xcodegen && cd ios && xcodegen`, abra `Fotograma.xcodeproj`, escolha sua equipe em *Signing* e execute no iPhone.
-- **Sem Mac:** publique o repositório no GitHub, baixe o `.ipa` que o fluxo `build` gera e instale com Sideloadly ou AltStore usando seu Apple ID. Com conta gratuita, a assinatura vence em 7 dias.
-- **Sem instalar nada:** use o modo navegador, com menos controles.
+**Sem Mac, pelo Windows:**
+
+1. No GitHub, abra **Actions**, a última execução verde de `build` e baixe `ipa-ios-sem-assinatura`. Extraia o `.ipa` do zip.
+2. Instale o [Sideloadly](https://sideloadly.io) e os programas da Apple que ele pedir (iTunes e iCloud do site da Apple, não da Microsoft Store).
+3. Ligue o iPhone no cabo, toque em **Confiar**, arraste o `.ipa` para o Sideloadly, informe um Apple ID e clique em **Start**.
+4. No iPhone: **Ajustes > Geral > VPN e Gerenciamento de Dispositivo**, toque no seu Apple ID e em **Confiar**.
+5. **Ajustes > Privacidade e Segurança > Modo de Desenvolvedor**: ative e reinicie.
+6. Abra o Fotograma e permita **Câmera** e **Rede Local**. Sem a Rede Local o PC não encontra o iPhone.
+
+Com Apple ID gratuito a assinatura vence em 7 dias; repita o passo 3 para renovar.
+
+**Com Mac:** `brew install xcodegen && cd ios && xcodegen`, abra `Fotograma.xcodeproj`, escolha sua equipe em *Signing* e execute no iPhone.
+
+**Sem instalar nada:** use o modo navegador, com menos controles.
