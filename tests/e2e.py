@@ -64,6 +64,7 @@ try:
     call("approve", ok=True); c = wait("connected"); true("conecta", bool(c), c and c["via"]); call("look", grade={}, framing={})  # o aparelho traz o ajuste salvo
     call("previewSize", w=320, h=180); wait("stats", 20); time.sleep(1)  # a primeira imagem espera os shaders
     px, k, dt = capture(); true("webcam entrega quadros ao ffmpeg/dshow", k == 30, dt)
+    if not px: raise SystemExit("webcam não abriu")
     for f, alvo in (("uyvy422", "UYVY"), ("nv12", "NV12"), ("bgr0", "RGB")) if MAC else (("yuv420p", "I420, o do Chrome"), ("bgr0", "RGB")):
         q, _, _ = capture(frames=5, pix=f); true(f"cores e orientação em {alvo}", q and all(like(q(*p), c) for p, c in zip(Q, [R,G,B,W])), q and [q(*p) for p in Q])
     true("cores e orientação corretas na webcam", px and all(like(px(*p), c) for p, c in zip(Q, [R,G,B,W])), px and [px(*p) for p in Q])

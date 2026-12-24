@@ -16,7 +16,8 @@ jobs:
         with: { name: cli-mac, path: cli, run-id: "${{ inputs.run_id }}", github-token: "${{ github.token }}" }
       - run: brew install ffmpeg 2>&1 | tail -1
       - run: bash tests/obs-mac.sh
-      - timeout-minutes: 4
+      - if: ${{ !cancelled() }}
+        timeout-minutes: 4
         run: |
           chmod +x cli/fotograma-cli
           for c in /bin/bash "$(readlink -f "$(which ffmpeg)")" /usr/local/opt/runner/provisioner/provisioner /opt/hca/hosted-compute-agent /opt/hca/start_hca.sh; do
