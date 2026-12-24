@@ -23,3 +23,14 @@ jobs:
           $p = Start-Process "$env:LOCALAPPDATA/Fotograma/fotograma.exe" -ArgumentList --system-setup -Wait -PassThru
           "registro: $($p.ExitCode)"
           node tests/chrome.cjs sistema
+  aberto:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: instalador-windows, path: baixado, run-id: "${{ inputs.run_id }}", github-token: "${{ github.token }}" }
+      - run: npm install --no-save playwright-core
+      - run: |
+          Start-Process (Get-ChildItem baixado/*.exe).FullName -ArgumentList /S -Wait
+          node tests/chrome-aberto.cjs "$env:LOCALAPPDATA/Fotograma/fotograma.exe"

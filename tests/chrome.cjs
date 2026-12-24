@@ -2,7 +2,7 @@
 // node tests/chrome.cjs <rótulo>
 const { chromium } = require('playwright-core'), http = require('http');
 (async () => {
-  const site = http.createServer((q, r) => r.end('<video></video>')).listen(8097);
+  const site = http.createServer((q, r) => { r.setHeader('content-type', 'text/html'); r.end('<video></video>'); }).listen(8097);
   let bad = 0;
   for (const channel of ['chrome', 'msedge']) {
     try {
