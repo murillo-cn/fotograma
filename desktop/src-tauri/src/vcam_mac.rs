@@ -46,22 +46,6 @@ pub fn setup() -> Result<Value, String> {
     Ok(now)
 }
 
-/// Exportação de preset: grava em Downloads, sem sobrescrever, e mostra no Finder.
-pub fn save_file(args: &Value) -> Result<Value, String> {
-    let name: String = args["name"].as_str().unwrap_or("preset.json").chars().map(|c| if "/:\\".contains(c) || c.is_control() { '-' } else { c }).collect();
-    let dir = std::path::PathBuf::from(std::env::var_os("HOME").ok_or("Pasta do usuário não encontrada")?).join("Downloads");
-    let mut path = dir.join(name.trim_start_matches('.'));
-    for n in 2.. {
-        if !path.exists() {
-            break;
-        }
-        path = dir.join(format!("{n} {}", name.trim_start_matches('.')));
-    }
-    std::fs::write(&path, args["text"].as_str().unwrap_or("")).map_err(|e| format!("Não foi possível salvar em Downloads: {e}"))?;
-    let _ = Command::new("/usr/bin/open").arg("-R").arg(&path).status();
-    Ok(json!({ "path": path }))
-}
-
 pub fn handle_args() -> bool {
     false
 }

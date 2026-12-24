@@ -31,5 +31,3 @@ for novo in activated_enabling activated_enabled; do
   open -a /Applications/OBS.app --args --startvirtualcam --disable-updater --minimize-to-tray; sleep 12; foto $novo; estado; fecha
 done
 passo cameras; tem && echo "ok   câmera do OBS disponível"
-sudo log show --last 3m --style compact --predicate 'process == "sysextd" OR process == "registerassistantservice" OR (process == "OBS" AND eventMessage CONTAINS[c] "extension")' 2>/dev/null | cut -c1-260 | tail -60
-sudo plutil -convert xml1 -o - $DB | tail -70

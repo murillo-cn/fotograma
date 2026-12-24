@@ -306,7 +306,7 @@ impl Network {
             let connected = self.shared.control.lock().unwrap().take().is_some();
             self.shared.clock_offset.store(i64::MIN, Ordering::Relaxed);
             if connected || result.as_ref().is_err_and(|e| !e.is_empty()) {
-                let reason = result.err().unwrap_or_else(|| "Desconectado".into());
+                let reason = plain(result.err().unwrap_or_else(|| "Desconectado".into()));
                 let _ = self.tx.send(Job::Lost);
                 self.shared.emit(json!({ "event": "disconnected", "reason": reason }));
             }
@@ -744,6 +744,19 @@ fn starts_with_parameter_sets(au: &[u8], codec: Codec) -> bool {
         (Some(b), Codec::H264) => matches!(b & 0x1f, 7 | 9),
         (Some(b), Codec::Hevc) => matches!((b >> 1) & 0x3f, 32 | 35),
         _ => false,
+    }
+}
+
+/// Erros de rede do sistema em palavras de quem usa.
+fn plain(reason: String) -> String {
+    let r = reason.to_lowercase();
+    let is = |keys: &[&str]| keys.iter().any(|k| r.contains(k));
+    if is(&["end of file", "eof", "close_notify", "reset", "aborted", "broken pipe", "os error 10053", "os error 10054"]) {
+        "O celular encerrou a conexão".into()
+    } else if is(&["timed out", "would block", "temporarily unavailable", "os error 10060", "os error 11)", "os error 35)"]) {
+        "O celular parou de responder".into()
+    } else {
+        reason
     }
 }
 

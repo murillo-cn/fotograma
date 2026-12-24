@@ -43,7 +43,7 @@
   const applyPreset = (p) => { grade = p.grade; if (p.framing) framing = p.framing; applied = p.id; sendLook({ grade, framing }); };
   const savePreset = attempt(async () => { presets = await call("presetSave", saving); applied = presets.at(-1).id; saving = null; });
   const removePreset = attempt(async (p) => { presets = await call("presetDelete", { id: p.id }); });
-  const exportPreset = attempt(async (p) => await download(p.name + ".fotograma.json", JSON.stringify(await call("presetExport", { id: p.id }), null, 1)));
+  const exportPreset = attempt(async (p) => { const r = await download(p.name + ".fotograma.json", JSON.stringify(await call("presetExport", { id: p.id }), null, 1)); say(`Preset salvo em ${r?.path ?? "Downloads"}`, false); });
   const pick = (accept) => new Promise((ok) => { const i = Object.assign(document.createElement("input"), { type: "file", accept }); i.onchange = () => ok(i.files[0]); i.click(); });
   const importPreset = attempt(async () => { const f = await pick(".json"); if (f) { const r = await call("presetImport", { text: await f.text() }); presets = r.presets; luts = r.luts; } });
   const importLut = attempt(async () => { const f = await pick(".cube"); if (f) { const r = await call("lutImport", { name: f.name, text: await f.text() }); luts = r.luts; put({ lutCreative: r.id }); } });
@@ -144,7 +144,7 @@
     <div class="block grow">
       <h2>Presets</h2>
       <ul>{#each presets as p (p.id)}<li class:on={applied === p.id}><button class="name" onclick={() => applyPreset(p)}>{p.name}</button>{#if p.device}<span class="tag">deste celular</span>{/if}
-        <span class="tools"><button class="text" title="Exportar {p.name}" aria-label="Exportar {p.name}" onclick={() => exportPreset(p)}><svg viewBox="0 0 14 14"><path d="M7 9V1.5M4 4.3 7 1.4l3 2.9M2 8.5v4h10v-4" /></svg></button>{#if !p.builtin}<button class="text" title="Excluir {p.name}" aria-label="Excluir {p.name}" onclick={() => removePreset(p)}><svg viewBox="0 0 14 14"><path d="m3 3 8 8M11 3l-8 8" /></svg></button>{/if}</span></li>{/each}</ul>
+        <span class="tools"><button class="text" title="Salvar {p.name} em arquivo" aria-label="Exportar {p.name}" onclick={() => exportPreset(p)}><svg viewBox="0 0 14 14"><path d="M7 9V1.5M4 4.3 7 1.4l3 2.9M2 8.5v4h10v-4" /></svg></button>{#if !p.builtin}<button class="text" title="Excluir {p.name}" aria-label="Excluir {p.name}" onclick={() => removePreset(p)}><svg viewBox="0 0 14 14"><path d="m3 3 8 8M11 3l-8 8" /></svg></button>{/if}</span></li>{/each}</ul>
       {#if saving}<form onsubmit={(e) => { e.preventDefault(); savePreset(); }}>
         <!-- svelte-ignore a11y_autofocus -->
         <input type="text" autofocus placeholder="Nome do preset" aria-label="Nome do preset" bind:value={saving.name} />

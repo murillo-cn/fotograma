@@ -23,12 +23,27 @@ async fn blocking<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> 
     tauri::async_runtime::spawn_blocking(f).await.map_err(|e| e.to_string())
 }
 
+/// Exportação de preset: grava em Downloads, sem sobrescrever, e mostra o arquivo na pasta.
+fn save_file(app: &AppHandle, args: &Value) -> Result<Value, String> {
+    let name: String = args["name"].as_str().unwrap_or("preset.json").chars().map(|c| if "<>:\"/\\|?*".contains(c) || c.is_control() { '-' } else { c }).collect();
+    let (name, dir) = (name.trim_start_matches('.'), app.path().download_dir().map_err(|e| e.to_string())?);
+    let path = std::iter::once(dir.join(name)).chain((2..).map(|n| dir.join(format!("{n} {name}")))).find(|p| !p.exists()).unwrap();
+    std::fs::write(&path, args["text"].as_str().unwrap_or("")).map_err(|e| format!("Não foi possível salvar em Downloads: {e}"))?;
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        let _ = std::process::Command::new("explorer").raw_arg(format!("/select,\"{}\"", path.display())).spawn();
+    }
+    #[cfg(target_os = "macos")]
+    let _ = std::process::Command::new("/usr/bin/open").arg("-R").arg(&path).status();
+    Ok(json!({ "path": path }))
+}
+
 #[tauri::command]
-async fn call(command: String, args: Value) -> Result<Value, String> {
+async fn call(app: AppHandle, command: String, args: Value) -> Result<Value, String> {
     blocking(move || match (command.as_str(), engine()) {
         ("systemSetup", _) => vcam::setup(),
-        #[cfg(target_os = "macos")]
-        ("saveFile", _) => vcam::save_file(&args),
+        ("saveFile", _) => save_file(&app, &args),
         // Sem motor a janela ainda abre e explica o motivo.
         ("snapshot", Err(e)) => Ok(json!({ "events": [{ "event": "fatal", "text": e }], "look": { "grade": fotograma_core::grade::Grade::default(),
             "framing": fotograma_core::grade::Framing::default(), "monitor": fotograma_core::engine::Monitor::default() }, "presets": [], "luts": [], "ui": {}, "recordDir": "" })),

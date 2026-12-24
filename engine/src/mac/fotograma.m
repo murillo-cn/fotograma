@@ -491,6 +491,7 @@ static BOOL camera_open(FGCamera *c) {
         return NO;
     }
     c->sink = sink;
+    NSLog(@"Fotograma: enviando para a câmera do OBS");
     return YES;
 }
 
