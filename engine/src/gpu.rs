@@ -51,7 +51,7 @@ impl Gpu {
             let _ = m.SetMultithreadProtected(true); // o decoder usa threads próprias
         }
         let desc = device.cast::<IDXGIDevice>()?.GetAdapter()?.GetDesc()?;
-        let name = String::from_utf16_lossy(&desc.Description).trim_end_matches('\0').to_string();
+        let name = String::from_utf16_lossy(&desc.Description).split('\0').next().unwrap_or_default().to_string();
         let mut token = 0;
         let mut manager = None;
         MFCreateDXGIDeviceManager(&mut token, &mut manager)?;
@@ -119,6 +119,9 @@ pub struct Renderer {
     luts: HashMap<String, (ID3D11ShaderResourceView, u32)>,
     curves: Option<(Vec<f32>, ID3D11ShaderResourceView)>,
     seed: f32,
+    /// O driver não lê NV12/P010 direto em shaders: passa pela memória.
+    no_planar: bool,
+    bounce: Option<(ID3D11Texture2D, (u32, u32, bool))>,
 }
 
 /// Qual variação da imagem desenhar; cada uma tem seu alvo RGBA16F.
@@ -171,7 +174,7 @@ impl Renderer {
                     vs: v.unwrap(), develop: a.unwrap(), ps_y: b.unwrap(), ps_uv: c.unwrap(),
                     linear: sampler(D3D11_FILTER_MIN_MAG_LINEAR_MIP_POINT)?, trilinear: sampler(D3D11_FILTER_MIN_MAG_MIP_LINEAR)?,
                     raster: raster.unwrap(), params: cbuffer(PARAMS * 4)?, split: cbuffer(16)?,
-                    input: None, images: [None, None, None], targets: [None, None], luts: HashMap::new(), curves: None, seed: 0.0,
+                    input: None, images: [None, None, None], targets: [None, None], luts: HashMap::new(), curves: None, seed: 0.0, no_planar: false, bounce: None,
                     gpu: gpu.clone(),
                 })
             };
@@ -205,10 +208,21 @@ impl Renderer {
 
     pub fn upload(&mut self, src: Source, w: u32, h: u32, ten: bool) -> Result<()> {
         unsafe {
+            if let (Source::Texture(t, index), true) = (&src, self.no_planar) {
+                let data = self.download(t, *index, w, h, ten)?;
+                return self.upload(Source::Memory(&data), w, h, ten);
+            }
             let from_gpu = matches!(src, Source::Texture(..));
             // A textura do decoder pode ter bordas (1088 linhas); a cópia recorta.
             if !matches!(&self.input, Some(i) if i.size == (w, h) && i.ten == ten && i.from_gpu == from_gpu) {
-                self.input = Some(self.make_input(w, h, ten, from_gpu)?);
+                match self.make_input(w, h, ten, from_gpu) {
+                    Ok(i) => self.input = Some(i),
+                    Err(_) if from_gpu => {
+                        self.no_planar = true;
+                        return self.upload(src, w, h, ten);
+                    }
+                    Err(e) => return Err(e),
+                }
             }
             let i = self.input.as_ref().unwrap();
             let ctx = &self.gpu.context;
@@ -227,6 +241,36 @@ impl Renderer {
             }
         }
         Ok(())
+    }
+
+    unsafe fn download(&mut self, src: &ID3D11Texture2D, index: u32, w: u32, h: u32, ten: bool) -> Result<Vec<u8>> {
+        let mut desc = D3D11_TEXTURE2D_DESC::default();
+        src.GetDesc(&mut desc);
+        let key = (desc.Width, desc.Height, ten);
+        if self.bounce.as_ref().map(|b| b.1) != Some(key) {
+            desc.ArraySize = 1;
+            desc.MipLevels = 1;
+            desc.Usage = D3D11_USAGE_STAGING;
+            desc.BindFlags = 0;
+            desc.MiscFlags = 0;
+            desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ.0 as u32;
+            let mut t = None;
+            self.gpu.device.CreateTexture2D(&desc, None, Some(&mut t))?;
+            self.bounce = Some((t.unwrap(), key));
+        }
+        let staging = &self.bounce.as_ref().unwrap().0;
+        let ctx = &self.gpu.context;
+        ctx.CopySubresourceRegion(staging, 0, 0, 0, 0, src, index, None);
+        let mut m = D3D11_MAPPED_SUBRESOURCE::default();
+        ctx.Map(staging, 0, D3D11_MAP_READ, 0, Some(&mut m))?;
+        let (row, pitch) = ((w * if ten { 2 } else { 1 }) as usize, m.RowPitch as usize);
+        let mut out = Vec::with_capacity(row * h as usize * 3 / 2);
+        let base = m.pData as *const u8;
+        for y in (0..h as usize).chain((0..h as usize / 2).map(|y| key.1 as usize + y)) {
+            out.extend_from_slice(std::slice::from_raw_parts(base.add(y * pitch), row));
+        }
+        ctx.Unmap(staging, 0);
+        Ok(out)
     }
 
     unsafe fn make_input(&self, w: u32, h: u32, ten: bool, planar: bool) -> Result<Input> {

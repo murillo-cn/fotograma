@@ -83,6 +83,8 @@ struct Shared {
     clock_offset: AtomicI64,
     rtt_us: AtomicI64,
     dropped: AtomicU64,
+    /// Quadros na fila do decoder.
+    queued: AtomicI64,
     epoch: Instant,
 }
 
@@ -137,6 +139,7 @@ impl Engine {
             clock_offset: AtomicI64::new(i64::MIN),
             rtt_us: AtomicI64::new(0),
             dropped: AtomicU64::new(0),
+            queued: AtomicI64::new(0),
             epoch: Instant::now(),
         });
 
@@ -165,7 +168,7 @@ impl Engine {
         }
         shared.emit(json!({ "event": "listening", "errors": problems }));
 
-        let (tx, rx) = mpsc::sync_channel::<Job>(16);
+        let (tx, rx) = mpsc::sync_channel::<Job>(8);
         let skip = Arc::new(AtomicBool::new(false));
         {
             let (shared, skip) = (shared.clone(), skip.clone());
@@ -431,7 +434,9 @@ impl Network {
                     }
                     // Fila cheia = decodificação atrasada: pula para o próximo
                     // quadro-chave em vez de mostrar vídeo cada vez mais velho.
+                    shared.queued.fetch_add(1, Ordering::Relaxed);
                     if let Err(TrySendError::Full(_)) = self.tx.try_send(Job::Frame(f)) {
+                        shared.queued.fetch_sub(1, Ordering::Relaxed);
                         self.skip.store(true, Ordering::SeqCst);
                         shared.dropped.fetch_add(1, Ordering::Relaxed);
                         ping.send(proto::CONTROL, br#"{"keyframe":true}"#);
@@ -463,9 +468,13 @@ struct Video {
     renderer: Option<Renderer>,
     decoder: Option<decoder::Decoder>,
     config: Option<proto::Config>,
+    /// Horários de captura enviados ao decoder e ainda não devolvidos.
+    in_flight: std::collections::VecDeque<i64>,
     seq: u64,
     size: (u32, u32),
     gpu_time: Duration,
+    /// Quadros seguidos decodificados mas não desenhados por atraso.
+    late: u32,
 }
 
 fn video_loop(rx: Receiver<Job>, shared: Arc<Shared>, skip: Arc<AtomicBool>) {
@@ -473,7 +482,7 @@ fn video_loop(rx: Receiver<Job>, shared: Arc<Shared>, skip: Arc<AtomicBool>) {
         shared.emit(json!({ "event": "fatal", "text": e }));
         return;
     }
-    let mut v = Video { shared: shared.clone(), renderer: None, decoder: None, config: None, seq: 0, size: (0, 0), gpu_time: Duration::ZERO };
+    let mut v = Video { shared: shared.clone(), renderer: None, decoder: None, config: None, in_flight: Default::default(), seq: 0, size: (0, 0), gpu_time: Duration::ZERO, late: 0 };
     if let Err(e) = v.open_gpu() {
         shared.emit(json!({ "event": "fatal", "text": e }));
         return;
@@ -497,6 +506,7 @@ fn video_loop(rx: Receiver<Job>, shared: Arc<Shared>, skip: Arc<AtomicBool>) {
         match rx.recv_timeout(wait) {
             Ok(Job::Config(c)) => {
                 v.decoder = None;
+                v.in_flight.clear();
                 let ten = c.color.bits == 10;
                 let gpu = v.renderer.as_ref().map(|r| r.gpu.clone());
                 match gpu.ok_or("GPU indisponível".to_string()).and_then(|g| decoder::Decoder::new(c.codec, c.width, c.height, c.fps, ten, &g)) {
@@ -517,13 +527,14 @@ fn video_loop(rx: Receiver<Job>, shared: Arc<Shared>, skip: Arc<AtomicBool>) {
                 }
             }
             Ok(Job::Frame(f)) => {
+                shared.queued.fetch_sub(1, Ordering::Relaxed);
                 let started = Instant::now();
                 bytes += f.data.len();
                 match v.frame(&f, testing) {
                     Ok(done) => {
                         for pts in done {
                             frames += 1;
-                            let offset = shared.clock_offset.load(Ordering::Relaxed);
+let offset = shared.clock_offset.load(Ordering::Relaxed);
                             if offset != i64::MIN {
                                 latency.push((shared.now_us() + offset - pts) as f64 / 1000.0);
                             }
@@ -605,6 +616,7 @@ impl Video {
     /// Driver reiniciado ou GPU removida: recria tudo e pede um quadro-chave.
     fn recover(&mut self) {
         (self.decoder, self.renderer) = (None, None);
+        self.in_flight.clear();
         thread::sleep(Duration::from_millis(500));
         if let Err(e) = self.open_gpu() {
             self.shared.status(&e);
@@ -625,12 +637,23 @@ impl Video {
         } else {
             d.decode(&f.data, f.pts_us)?
         };
+        self.in_flight.push_back(f.pts_us);
         let mut done = Vec::new();
         for p in pictures {
-            if !hidden {
-                self.show(p.source(), c.width, c.height, c.fps, c.color, f.rotation, p.pts_us)?;
+            // Alguns decoders reescrevem o horário; os quadros saem na ordem de entrada.
+            let at = self.in_flight.iter().position(|t| (t - p.pts_us).abs() <= 1).unwrap_or(0);
+            let pts = self.in_flight.drain(..=at.min(self.in_flight.len().saturating_sub(1))).last().unwrap_or(p.pts_us);
+            // GPU atrasada: decodifica (a referência é necessária) mas só desenha o mais novo.
+            if self.shared.queued.load(Ordering::Relaxed) >= 2 && self.late < 5 {
+                self.late += 1;
+                self.shared.dropped.fetch_add(1, Ordering::Relaxed);
+                continue;
             }
-            done.push(p.pts_us);
+            self.late = 0;
+            if !hidden {
+                self.show(p.source(), c.width, c.height, c.fps, c.color, f.rotation, pts)?;
+            }
+            done.push(pts);
         }
         Ok(done)
     }
