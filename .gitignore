@@ -12,3 +12,4 @@ local.properties
 .svelte-kit/
 *.keystore
 __pycache__
+desktop/src-tauri/gen

@@ -17,7 +17,7 @@
     "licenseFile": "../../LICENSE",
     "shortDescription": "Câmera de cinema para o PC",
     "category": "Video",
-    "resources": { "../../LICENSE": "LICENSE.txt", "../../THIRD_PARTY.md": "THIRD_PARTY.md" },
+    "resources": { "../../LICENSE": "LICENSE.txt", "../../THIRD_PARTY.md": "THIRD_PARTY.md", "../../THIRD_PARTY_LICENSES.txt": "THIRD_PARTY_LICENSES.txt" },
     "windows": {
       "webviewInstallMode": { "type": "downloadBootstrapper" },
       "nsis": { "installMode": "currentUser", "languages": ["PortugueseBR", "English"], "displayLanguageSelector": false, "installerHooks": "hooks.nsh" }

@@ -1,0 +1,53 @@
+# Desenvolvimento
+
+| Pasta | Conteúdo |
+|---|---|
+| `engine/` | Motor em Rust e `fotograma-cli` |
+| `engine/shaders/` | Pipeline de imagem em HLSL |
+| `vcam/` | Webcam DirectShow em C++ |
+| `desktop/` | Interface Svelte e casca Tauri |
+| `android/`, `ios/` | Apps nativos |
+| `tests/` | Testes contra o motor real |
+
+## Windows ou Linux
+
+Requisitos: Rust, Node.js 20+, MinGW-w64 e NSIS.
+
+```bash
+sh build-vcam.sh
+```
+```bash
+cd desktop && npm ci && npx tauri build --target x86_64-pc-windows-gnu
+```
+
+No Linux também é preciso `libayatana-appindicator3-dev` e `rustup target add x86_64-pc-windows-gnu`. O instalador sai em `desktop/src-tauri/target/x86_64-pc-windows-gnu/release/bundle/nsis/`.
+
+## Android
+
+JDK 17 e Android SDK 36:
+
+```bash
+cd android && ./gradlew testDebugUnitTest assembleRelease
+```
+
+Sem `android/signing.properties` (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`), o APK usa a chave de depuração da máquina; atualizar por cima exige a mesma chave.
+
+## iOS
+
+Só no macOS: `cd ios && ./build-ipa.sh`.
+
+## Testes
+
+`fotograma-cli.exe` sai de `cargo build --release` em `engine/`. No Linux, os testes rodam com Wine.
+
+| Teste | Verifica |
+|---|---|
+| `cargo test` em `engine/` | protocolo, geometria, LUT, MP4, pareamento |
+| `python tests/render.py <cli>` | pixels do shader real contra valores calculados |
+| `python tests/e2e.py <cli> <ffmpeg.exe>` | celular simulado até a webcam lida por DirectShow |
+| `node tests/web.cjs` | modo navegador, com `<cli> bridge 47990` aberto |
+| `node tests/ui.cjs <pasta>` | interface ligada ao motor, com capturas de tela |
+
+`tests/phone_serve.py` mantém um celular simulado para desenvolver sem aparelho. Interface no navegador: `npm run dev` em `desktop/`, com `fotograma-cli bridge 47990`.
+
+Diagnóstico no programa instalado: `FOTOGRAMA_LOG=C:\caminho\log.txt` grava os eventos do motor.

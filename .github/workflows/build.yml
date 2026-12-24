@@ -1,0 +1,44 @@
+name: build
+on: [push, pull_request, workflow_dispatch]
+permissions: { contents: read }
+jobs:
+  instalador:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: sudo apt-get update && sudo apt-get install -y mingw-w64 nsis libayatana-appindicator3-dev
+      - run: rustup target add x86_64-pc-windows-gnu
+      - run: sh build-vcam.sh
+      - run: cd desktop && npm ci && npx tauri build --target x86_64-pc-windows-gnu
+      - uses: actions/upload-artifact@v4
+        with: { name: instalador-windows, path: desktop/src-tauri/target/x86_64-pc-windows-gnu/release/bundle/nsis/*.exe }
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo test --release --manifest-path engine/Cargo.toml
+      - run: cargo build --release --manifest-path engine/Cargo.toml
+      - run: pip install numpy
+      - run: python tests/render.py engine/target/release/fotograma-cli.exe
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - run: cd android && sh gradlew testDebugUnitTest assembleRelease
+      - uses: actions/upload-artifact@v4
+        with: { name: apk-android, path: android/app/build/outputs/apk/release/*.apk }
+  ios:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cd ios && ./build-ipa.sh 0.1.0 ${{ github.run_number }}
+      - run: |
+          cd ios
+          id=$(xcrun simctl list devices available -j | python3 -c "import json,sys; print(next(d['udid'] for v in json.load(sys.stdin)['devices'].values() for d in v if 'iPhone' in d['name']))")
+          xcodebuild test -project Fotograma.xcodeproj -scheme Fotograma -destination "id=$id" CODE_SIGNING_ALLOWED=NO
+      - uses: actions/upload-artifact@v4
+        with: { name: ipa-ios-sem-assinatura, path: ios/build/*.ipa }
