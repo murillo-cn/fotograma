@@ -1,19 +1,18 @@
 name: mac-obs
-# Webcam no Mac pela câmera real do OBS. Usa o CLI de uma execução do fluxo mac.
+# Webcam no Mac pela câmera real do OBS. Só manual.
 on:
   workflow_dispatch:
-    inputs:
-      run_id: { required: true }
-permissions: { contents: read, actions: read }
+permissions: { contents: read }
 jobs:
   obs:
-    strategy: { fail-fast: false, matrix: { os: [macos-15, macos-26] } }
+    strategy: { fail-fast: false, matrix: { os: [macos-15, macos-26, macos-15-intel] } }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 9
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with: { name: cli-mac, path: cli, run-id: "${{ inputs.run_id }}", github-token: "${{ github.token }}" }
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: engine }
+      - run: cargo build --release --manifest-path engine/Cargo.toml && mkdir cli && cp engine/target/release/fotograma-cli cli/
       - run: brew install ffmpeg 2>&1 | tail -1
       - run: bash tests/obs-mac.sh
       - if: ${{ !cancelled() }}
