@@ -111,18 +111,18 @@ async function control(set) {
 function level(w, h, fps) { const mb = Math.ceil(w / 16) * Math.ceil(h / 16), r = mb * fps; return mb > 8192 ? (r > 983040 ? '34' : '33') : r > 245760 ? '2a' : '28'; }
 // Há iPhone que aceita um perfil e não devolve nenhum quadro, sem erro: o perfil mudo é descartado.
 const mute = new Set(); let watch;
-async function configure(w, h) {
+async function configure(w, h, rot) {
   clearTimeout(watch);
-  const fps = Math.round(track.getSettings().frameRate || 30); encoder?.state !== 'closed' && encoder?.close(); encoder = null; size = w + 'x' + h;
+  const fps = Math.round(track.getSettings().frameRate || 30); encoder?.state !== 'closed' && encoder?.close(); encoder = null; size = w + 'x' + h + 'x' + rot;
   if (!chosen) bitrate = Math.min(40, Math.max(6, Math.round(w * h * fps / 62e5))); // 1080p30: 10; 1080p60: 20; 4K30: 40
   for (const profile of ['6400', '4d00', '42e0']) if (!mute.has(profile)) for (const hardwareAcceleration of ['prefer-hardware', 'no-preference']) {
     const c = { codec: 'avc1.' + profile + level(w, h, fps), width: w, height: h, framerate: fps, bitrate: bitrate * 1e6, latencyMode: 'realtime', hardwareAcceleration, avc: { format: 'annexb' } };
     if (!(await VideoEncoder.isConfigSupported(c).catch(() => ({}))).supported) continue;
-    const mine = ++epoch; let out = 0;
-    const e = new VideoEncoder({ error: x => { if (mine === epoch) { say('Codificador: ' + x.message); size = ''; } }, output: (chunk) => {
-      if (mine !== epoch) return; out++;
+    const mine = ++epoch; let out = 0, turn = rot;
+    const e = new VideoEncoder({ error: x => { if (mine === epoch) { say('Codificador: ' + x.message); size = ''; } }, output: (chunk, meta) => {
+      if (mine !== epoch) return; out++; turn = meta?.decoderConfig?.rotation ?? turn;
       const b = new Uint8Array(11 + chunk.byteLength), d = new DataView(b.buffer);
-      b[0] = chunk.type === 'key' ? 1 : 0; d.setBigInt64(1, BigInt(chunk.timestamp), true); d.setUint16(9, 0, true); chunk.copyTo(b.subarray(11)); send(0x11, b); sent++; bytes += b.length;
+      b[0] = chunk.type === 'key' ? 1 : 0; d.setBigInt64(1, BigInt(chunk.timestamp), true); d.setUint16(9, turn, true); chunk.copyTo(b.subarray(11)); send(0x11, b); sent++; bytes += b.length;
     } });
     e.configure(c); encoder = e; forceKey = true;
     const check = () => { if (mine !== epoch || out) return; if (e.encodeQueueSize < 2) { watch = setTimeout(check, 500); return; } if (mute.size < 2) { mute.add(profile); size = ''; } else say('O codificador deste celular não respondeu. Toque em Parar e Iniciar.'); };
@@ -132,11 +132,18 @@ async function configure(w, h) {
   say('Este navegador não codifica H.264 neste tamanho.'); return false;
 }
 let configuring = false, frames = 0;
+// O codificador grava os pixels como o sensor captou: a rotação do celular vai ao lado e o PC gira. Navegador que não a informa: a página endireita antes.
+const turns = !!self.VideoFrame && 'rotation' in VideoFrame.prototype, board = document.createElement('canvas');
 async function push(frame) {
   try {
-    const w = frame.displayWidth & ~1, h = frame.displayHeight & ~1;
+    if (!(turns ? !frame.flip : self.MediaStreamTrackProcessor) && v.videoWidth) {
+      if (ws?.readyState !== 1 || encoder?.encodeQueueSize > 2) return;
+      if (board.width !== v.videoWidth || board.height !== v.videoHeight) { board.width = v.videoWidth; board.height = v.videoHeight; }
+      board.getContext('2d', { alpha: false }).drawImage(v, 0, 0); const at = frame.timestamp; frame.close(); frame = new VideoFrame(board, { timestamp: at });
+    }
+    const rot = frame.rotation || 0, w = frame.visibleRect.width & ~1, h = frame.visibleRect.height & ~1;
     if (ws?.readyState !== 1 || configuring) return;
-    if (size !== w + 'x' + h) { configuring = true; try { await configure(w, h); } finally { configuring = false; } return; }
+    if (size !== w + 'x' + h + 'x' + rot) { configuring = true; try { await configure(w, h, rot); } finally { configuring = false; } return; }
     // Rede ou codificador atrasados: descarta aqui, para nunca acumular atraso.
     if (!encoder || encoder.state !== 'configured') return;
     if (encoder.encodeQueueSize > 2 || ws.bufferedAmount > bitrate * 1e6 / 8 / 4) { dropped++; return; }

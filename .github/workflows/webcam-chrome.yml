@@ -34,3 +34,24 @@ jobs:
       - run: |
           Start-Process (Get-ChildItem baixado/*.exe).FullName -ArgumentList /S -Wait
           node tests/chrome-aberto.cjs "$env:LOCALAPPDATA/Fotograma/fotograma.exe"
+  sentido:
+    runs-on: windows-latest
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: baixado, run-id: "${{ inputs.run_id }}", github-token: "${{ github.token }}" }
+      - run: |
+          choco install ffmpeg -y --no-progress | Select-Object -Last 1
+          npm install --no-save playwright-core
+          Start-Process (Get-ChildItem baixado/instalador-windows/*.exe).FullName -ArgumentList /S -Wait
+          Start-Process "$env:LOCALAPPDATA/Fotograma/fotograma.exe" -ArgumentList --system-setup -Wait
+      - run: |
+          $q = "color=red:s=640x360:r=15[a];color=lime:s=640x360:r=15[b];color=blue:s=640x360:r=15[c];color=white:s=640x360:r=15[d];[a][b]hstack[t];[c][d]hstack[u];[t][u]vstack"
+          Start-Process python -ArgumentList "tests/phone_serve.py 47811 1280 720 15 $q" -NoNewWindow
+          Start-Sleep 8
+          Start-Process baixado/cli-de-testes/fotograma-cli.exe -ArgumentList "bridge 47990 127.0.0.1:47811" -NoNewWindow
+          Start-Sleep 8
+          Invoke-WebRequest http://127.0.0.1:47990/approve -Method POST -Headers @{ "x-fotograma" = "1" } -Body '{"ok":true}' | Select-Object StatusCode
+          Start-Sleep 4
+          node tests/chrome-sentido.cjs
