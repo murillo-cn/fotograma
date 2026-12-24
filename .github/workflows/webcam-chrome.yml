@@ -1,0 +1,25 @@
+name: webcam-chrome
+on: { workflow_dispatch: { inputs: { run_id: { type: string, required: true } } } }
+permissions: { contents: read, actions: read }
+jobs:
+  chrome:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: instalador-windows, path: baixado, run-id: "${{ inputs.run_id }}", github-token: "${{ github.token }}" }
+      - run: npm install --no-save playwright-core
+      - name: Instalacao comum, sem administrador
+        continue-on-error: true
+        run: |
+          Start-Process (Get-ChildItem baixado/*.exe).FullName -ArgumentList /S -Wait
+          Start-Process "$env:LOCALAPPDATA/Fotograma/fotograma.exe"; Start-Sleep 8
+          "UAC: $((Get-ItemProperty HKLM:/SOFTWARE/Microsoft/Windows/CurrentVersion/Policies/System).EnableLUA)"; whoami /groups | Select-String Mandatory
+          reg query "HKCU\Software\Classes\CLSID\{860BB310-5D01-11D0-BD3B-00A0C911CE86}\Instance" /s
+          node tests/chrome.cjs usuario
+      - name: Depois de Liberar no Windows
+        run: |
+          $p = Start-Process "$env:LOCALAPPDATA/Fotograma/fotograma.exe" -ArgumentList --system-setup -Wait -PassThru
+          "registro: $($p.ExitCode)"
+          node tests/chrome.cjs sistema
