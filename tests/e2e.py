@@ -21,8 +21,11 @@ def wait(kind, t=20, ok=lambda e: True):
         time.sleep(.05)
     return None
 def last(kind): return next((e for e in call("snapshot")["events"] if e["event"] == kind), None)
+def newest():
+    c = http.client.HTTPConnection("127.0.0.1", PORT, timeout=30); c.request("POST", "/frame", '{"after": 0}', {"X-Fotograma": "1"}); r = c.getresponse(); r.read()
+    return int(r.headers["X-Frame"].split()[0]) if r.status == 200 else 0
 def engine_frames(size, frames):
-    global fseq; w, h = map(int, size.split("x")); call("previewSize", w=w, h=h); k, last_f, t = 0, None, time.time()
+    global fseq; w, h = map(int, size.split("x")); call("previewSize", w=w, h=h); k, last_f, t = 0, None, time.time(); fseq = max(fseq, newest())
     while k < frames and time.time()-t < 4 + frames/15:
         c = http.client.HTTPConnection("127.0.0.1", PORT, timeout=30); c.request("POST", "/frame", json.dumps({"after": fseq}), {"X-Fotograma": "1"}); r = c.getresponse(); b = r.read()
         if r.status != 200: continue
@@ -69,7 +72,7 @@ try:
     call("look", grade={}, framing={"mirrorH": True}); time.sleep(.6); px, _, _ = capture(frames=8); true("espelhamento na webcam", like(px(*Q[0]), G))
     call("look", framing={}); phone.rotation = 180; time.sleep(.6); px, _, _ = capture(frames=8); true("celular girado", like(px(*Q[0]), W) and like(px(*Q[3]), R)); phone.rotation = 0
     call("control", set={"iso": 400}); time.sleep(.4); true("controle físico chega ao celular e volta no estado", {"set": {"iso": 400}} in phone.controls and last("state")["data"]["iso"] == 400)
-    true("preview segue a saída", len(call("frame", after=0)) == 320*180*3//2)
+    call("previewSize", w=320, h=180); time.sleep(.5); true("preview segue a saída", len(call("frame", after=0)) == 320*180*3//2)
     before = flashes; capture(frames=90); true("sem flashes de \"sem sinal\"", flashes == before, flashes-before)
     call("recordStart", original=True, graded=True, stamp="teste"); time.sleep(4); rec = call("recordStop"); print("     ", rec)
     pre = os.environ.get("WINEPREFIX"); files = [f.replace("\\", "/") for f in rec["files"]]

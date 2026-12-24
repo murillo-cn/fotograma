@@ -11,6 +11,8 @@
 #include <stdatomic.h>
 #include <sys/file.h>
 
+#pragma clang diagnostic ignored "-Wunused-parameter" // assinaturas de retorno da Apple
+
 static void put(char *out, NSString *text) { if (out) strlcpy(out, text.UTF8String ?: "erro", 512); }
 
 void fg_release(void *p) { if (p) CFRelease(p); }

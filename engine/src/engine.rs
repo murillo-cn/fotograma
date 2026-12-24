@@ -488,6 +488,8 @@ struct Video {
     seq: u64,
     size: (u32, u32),
     gpu_time: Duration,
+    /// Tempo de desenho do último quadro.
+    cost: Duration,
     /// Quadros seguidos decodificados mas não desenhados por atraso.
     late: u32,
 }
@@ -497,7 +499,7 @@ fn video_loop(rx: Receiver<Job>, shared: Arc<Shared>, skip: Arc<AtomicBool>) {
         shared.emit(json!({ "event": "fatal", "text": e }));
         return;
     }
-    let mut v = Video { shared: shared.clone(), renderer: None, decoder: None, config: None, in_flight: Default::default(), seq: 0, size: (0, 0), gpu_time: Duration::ZERO, late: 0 };
+    let mut v = Video { shared: shared.clone(), renderer: None, decoder: None, config: None, in_flight: Default::default(), seq: 0, size: (0, 0), gpu_time: Duration::ZERO, cost: Duration::ZERO, late: 0 };
     if let Err(e) = v.open_gpu() {
         shared.emit(json!({ "event": "fatal", "text": e }));
         return;
@@ -665,7 +667,9 @@ impl Video {
             let at = self.in_flight.iter().position(|t| (t - p.pts_us).abs() <= 1).unwrap_or(0);
             let pts = self.in_flight.drain(..=at.min(self.in_flight.len().saturating_sub(1))).last().unwrap_or(p.pts_us);
             // GPU atrasada: decodifica (a referência é necessária) mas só desenha o mais novo.
-            if self.shared.queued.load(Ordering::Relaxed) >= 2 && self.late < 5 {
+            // Quadros que o Wi-Fi entregou juntos não contam, se desenhar todos cabe em um intervalo.
+            let waiting = self.shared.queued.load(Ordering::Relaxed).max(0) as u32;
+            if waiting >= 2 && self.cost * waiting > Duration::from_secs(1) / c.fps.max(1) && self.late < 5 {
                 self.late += 1;
                 self.shared.dropped.fetch_add(1, Ordering::Relaxed);
                 continue;
@@ -728,7 +732,8 @@ impl Video {
             *shared.preview.lock().unwrap() = Some(PreviewFrame { seq: self.seq, width: pw, height: ph, data: Arc::new(data) });
             shared.preview_ready.notify_all();
         }
-        self.gpu_time += started.elapsed();
+        self.cost = started.elapsed();
+        self.gpu_time += self.cost;
         Ok(())
     }
 }
