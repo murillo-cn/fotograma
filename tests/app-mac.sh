@@ -3,17 +3,8 @@
 cd "$(dirname "$0")/.."; r=0
 foto() { screencapture -x -t jpg /tmp/t.jpg; sips -Z 1400 -s formatOptions 60 /tmp/t.jpg --out /tmp/t2.jpg >/dev/null; echo "FOTO $1 $(base64 < /tmp/t2.jpg | tr -d '\n')"; }
 ver() { if eval "$2"; then echo "ok   $1"; else echo "FALHA $1"; r=1; fi; }
-clica() { perl -e 'alarm 40; exec @ARGV' osascript -e "tell application \"System Events\" to tell process \"$1\"
-  repeat with e in (entire contents of window 1)
-    try
-      if role of e is \"AXButton\" and ((name of e as text) is \"$2\" or (description of e as text) is \"$2\" or (title of e as text) is \"$2\") then
-        perform action \"AXPress\" of e
-        return \"clicado: $2\"
-      end if
-    end try
-  end repeat
-  return \"não achei: $2\"
-end tell"; }
+# Clique em pontos da tela (a janela fica encostada no canto, em posição conhecida).
+clica() { osascript -l JavaScript -e "ObjC.import('CoreGraphics'); const p = {x: $1, y: $2}; for (const t of [5, 1, 2]) { \$.CGEventPost(0, \$.CGEventCreateMouseEvent(null, t, p, 0)); delay(.08) }" >/dev/null; }
 FG_BIND=0.0.0.0 python3 - <<'P' &
 import socket, sys, threading, time; sys.path.insert(0, "tests")
 from phone import Phone, encode
@@ -25,9 +16,11 @@ while True:
 P
 celular=$!; sleep 4
 open /Applications/Fotograma.app --env FOTOGRAMA_LOG=/tmp/app.log; sleep 8
-clica UserNotificationCenter Allow; sleep 6; foto aberto
-clica Fotograma Autorizar; sleep 6; foto imagem
-clica Fotograma Conexões; sleep 2; foto conexoes
+foto aberto; clica 570 307; sleep 1 # "Permitir" da rede local
+osascript -e 'tell application "System Events" to tell process "Fotograma" to set position of window 1 to {0, 25}'; sleep 1; foto autorizar
+ver "celular pede autorização na janela" "grep -q '\"approve\"' /tmp/app.log"
+# "Autorizar" é o último botão do aviso.
+for x in 900 885 870; do grep -q '"connected"' /tmp/app.log || { clica $x 143; sleep 1; }; done; sleep 5; foto imagem
 ver "conecta ao celular da rede" "grep -q '\"connected\"' /tmp/app.log"
 ver "vídeo chega" "grep -q '\"stats\"' /tmp/app.log"
 osascript -e 'quit app "Fotograma"'; sleep 3
