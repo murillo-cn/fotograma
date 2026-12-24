@@ -14,8 +14,44 @@ jobs:
       - run: cd desktop && npm ci && npx tauri build --target x86_64-pc-windows-gnu
       - uses: actions/upload-artifact@v4
         with: { name: instalador-windows, path: desktop/src-tauri/target/x86_64-pc-windows-gnu/release/bundle/nsis/*.exe }
+      - run: cargo build --release --target x86_64-pc-windows-gnu --manifest-path engine/Cargo.toml
+      - uses: actions/upload-artifact@v4
+        with: { name: cli-de-testes, path: engine/target/x86_64-pc-windows-gnu/release/fotograma-cli.exe }
+  windows-instalado:
+    needs: instalador
+    runs-on: windows-latest
+    env: { PYTHONUTF8: 1 }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: baixado }
+      - name: Preparar
+        run: |
+          try { Install-WindowsFeature Server-Media-Foundation | Out-String } catch { "Media Foundation: $_" }
+          choco install ffmpeg -y --no-progress | Select-Object -Last 2
+          npm install --no-save playwright-core
+      - name: Instalar o Fotograma
+        run: |
+          Start-Process (Get-ChildItem baixado/instalador-windows/*.exe).FullName -ArgumentList /S -Wait
+          $p = Start-Process "$env:LOCALAPPDATA/Fotograma/fotograma.exe" -ArgumentList --system-setup -Wait -PassThru
+          "registro: $($p.ExitCode)"
+          ffmpeg -hide_banner -list_devices true -f dshow -i dummy 2>&1 | Out-String
+          exit 0
+      - name: Celular simulado até a webcam
+        if: always()
+        run: python tests/e2e.py baixado/cli-de-testes/fotograma-cli.exe (Get-Command ffmpeg).Source
+      - name: Janela do programa
+        if: always()
+        run: |
+          Start-Process python -ArgumentList "tests/phone_serve.py 47800 1280 720 30" -NoNewWindow
+          Start-Sleep 6
+          node tests/janela.cjs "$env:LOCALAPPDATA/Fotograma/fotograma.exe" capturas
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: capturas-windows, path: capturas }
   windows:
     runs-on: windows-latest
+    env: { PYTHONUTF8: 1 }
     steps:
       - uses: actions/checkout@v4
       - run: cargo test --release --manifest-path engine/Cargo.toml

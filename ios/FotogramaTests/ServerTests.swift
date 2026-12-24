@@ -4,17 +4,19 @@ import XCTest
 
 /// O servidor de verdade, com um "PC" de teste do outro lado, em TLS 1.3 com certificado mútuo.
 final class ServerTests: XCTestCase {
-    private var server: Server!
+    /// Um só servidor: a porta leva um instante para ser liberada entre testes.
+    private static let shared = Server()
+    private var server: Server { Self.shared }
+
+    override class func setUp() { shared.start() }
+    override class func tearDown() { shared.stop() }
 
     override func setUp() {
         Identity.trusted = []
-        server = Server()
         server.hello = { ["device": "Teste", "lenses": []] }
         server.onError = { XCTFail($0) }
-        server.start()
+        (server.onRequest, server.onClient, server.onControl) = ({ _ in }, { _ in }, { _ in })
     }
-
-    override func tearDown() { server.stop() }
 
     func testIdentityIsStable() throws {
         XCTAssertEqual(try Identity.load().fingerprint, try Identity.load().fingerprint)
