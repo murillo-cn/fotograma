@@ -450,6 +450,7 @@ int fg_camera_state(void) { return atomic_load(&camera_state); }
     VTPixelTransferSessionRef transfer;
     size_t w, h;
     int stuck;
+    OSStatus failed;
     CFAbsoluteTime again;
     id<NSObject> awake;
     int lock;
@@ -499,7 +500,10 @@ static void camera_send(FGCamera *c, CVPixelBufferRef src) {
     if (!camera_open(c)) return;
     if (CMSimpleQueueGetCount(c->queue) >= CMSimpleQueueGetCapacity(c->queue)) {
         // A extensão parou de ler (OBS atualizado, por exemplo): refaz a ligação.
-        if (++c->stuck > 60) camera_close(c);
+        if (++c->stuck > 60) {
+            NSLog(@"Fotograma: a câmera do OBS parou de ler; religando");
+            camera_close(c);
+        }
         return;
     }
     c->stuck = 0;
@@ -510,7 +514,11 @@ static void camera_send(FGCamera *c, CVPixelBufferRef src) {
     CMSampleTimingInfo t = {CMTimeMake(1, 60), CMClockGetTime(CMClockGetHostTimeClock()), kCMTimeInvalid};
     if (!r) r = CMSampleBufferCreateReadyWithImageBuffer(NULL, dst, c->format, &t, &sample);
     CFRelease(dst);
-    if (r) return;
+    if (r) {
+        if (r != c->failed) NSLog(@"Fotograma: falha ao preparar o quadro da webcam (%d)", (int)r);
+        c->failed = r;
+        return;
+    }
     if (CMSimpleQueueEnqueue(c->queue, sample)) CFRelease(sample); // aceito, passa a ser da fila
     else atomic_store(&camera_state, 1);
 }

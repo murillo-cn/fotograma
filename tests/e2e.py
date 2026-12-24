@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Ponta a ponta: celular simulado -> motor real -> webcam lida pelo ffmpeg (DirectShow no Windows).
-No macOS confere a saída do motor; com FG_CAM="OBS Virtual Camera", lê a webcam de verdade."""
+No macOS confere a saída do motor; com FG_CAM="OBS Virtual Camera", lê a webcam de verdade com tests/ler-camera.m."""
 import http.client, json, os, pathlib, re, subprocess, sys, threading, time
 sys.path.insert(0, os.path.dirname(__file__))
 from phone import Phone, encode
@@ -41,8 +41,8 @@ fseq = 0
 def capture(size="1280x720", frames=30, pix=None):
     if MAC and not CAM: return engine_frames(size, frames)
     t = time.time()
-    src = ["-f", "avfoundation", "-framerate", "60", "-video_size", "1920x1080", *(["-pixel_format", pix] if pix else []), "-i", CAM] if MAC else ["-f", "dshow", "-video_size", size, *(["-pixel_format", pix] if pix else []), "-i", "video=Fotograma"]
-    r = subprocess.run(RUN+[FF, "-hide_banner", "-loglevel", "error", *src, *(["-s", size] if MAC else []), "-frames:v", str(frames), "-pix_fmt", "rgb24", "-f", "rawvideo", "-"], capture_output=True, timeout=15)
+    if MAC: r = subprocess.run([os.environ.get("FG_LEITOR", "./ler-camera"), CAM, str(frames), *size.split("x"), pix or "bgr0"], capture_output=True, timeout=30)
+    else: r = subprocess.run(RUN+[FF, "-hide_banner", "-loglevel", "error", "-f", "dshow", "-video_size", size, *(["-pixel_format", pix] if pix else []), "-i", "video=Fotograma", "-frames:v", str(frames), "-pix_fmt", "rgb24", "-f", "rawvideo", "-"], capture_output=True, timeout=40)
     w, h = map(int, size.split("x")); d = r.stdout; k = len(d)//(w*h*3)
     if not k: return None, 0, r.stderr.decode(errors="replace")[-400:]
     global flashes; o = (int(.2*h)*w+int(.2*w))*3; dark = [like(d[i*w*h*3+o:][:3], (8,16,31), 6) for i in range(k)]

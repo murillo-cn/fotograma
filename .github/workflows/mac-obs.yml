@@ -14,6 +14,7 @@ jobs:
         with: { workspaces: engine }
       - run: cargo build --release --manifest-path engine/Cargo.toml && mkdir cli && cp engine/target/release/fotograma-cli cli/
       - run: brew install ffmpeg 2>&1 | tail -1
+      - run: clang -fobjc-arc -framework Foundation -framework AVFoundation -framework CoreMedia -framework CoreVideo -framework VideoToolbox -framework CoreGraphics tests/ler-camera.m -o ler-camera
       - run: bash tests/obs-mac.sh
       - if: ${{ !cancelled() }}
         timeout-minutes: 4
@@ -23,8 +24,9 @@ jobs:
             for db in "/Library/Application Support/com.apple.TCC/TCC.db" "$HOME/Library/Application Support/com.apple.TCC/TCC.db"; do
               sudo sqlite3 "$db" "insert or replace into access(service,client,client_type,auth_value,auth_reason,auth_version,indirect_object_identifier,flags) values('kTCCServiceCamera','$c',1,2,3,1,'UNUSED',0)"; done; done
           sudo pkill -x tccd; sleep 1; r=0
+          for i in 1 2; do ./ler-camera "OBS Virtual Camera" 5 640 360 | wc -c; done # tela de espera do OBS, sem o Fotograma
           FG_CAM="OBS Virtual Camera" FG_LOG=/tmp/motor.log python3 tests/e2e.py cli/fotograma-cli ffmpeg & t=$!
-          sleep 12; screencapture -x -t jpg /tmp/t.jpg; sips -Z 1100 -s formatOptions 45 /tmp/t.jpg --out /tmp/t2.jpg >/dev/null; echo "FOTO teste $(base64 < /tmp/t2.jpg | tr -d '\n')"
+          sleep 9; screencapture -x -t jpg /tmp/t.jpg; sips -Z 1100 -s formatOptions 45 /tmp/t.jpg --out /tmp/t2.jpg >/dev/null; echo "FOTO teste $(base64 < /tmp/t2.jpg | tr -d '\n')"
           wait $t || r=1; grep -v evento /tmp/motor.log | head -20
           [ $r = 0 ] || sudo log show --last 3m --style compact --predicate '(process == "tccd" AND eventMessage CONTAINS "Camera") OR process CONTAINS "mac-camera-extension" OR (process IN {"ffmpeg","fotograma-cli"} AND (eventMessage CONTAINS[c] "cmio" OR eventMessage CONTAINS[c] "tcc" OR subsystem CONTAINS "cmio"))' 2>/dev/null | cut -c1-420 | head -120
           exit $r
