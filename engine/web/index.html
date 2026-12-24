@@ -104,18 +104,23 @@ async function control(set) {
 }
 
 function level(w, h, fps) { const mb = Math.ceil(w / 16) * Math.ceil(h / 16), r = mb * fps; return mb > 8192 ? (r > 983040 ? '34' : '33') : r > 245760 ? '2a' : '28'; }
+// Há iPhone que aceita um perfil e não devolve nenhum quadro, sem erro: o perfil mudo é descartado.
+const mute = new Set(); let watch;
 async function configure(w, h) {
+  clearTimeout(watch);
   const fps = Math.round(track.getSettings().frameRate || 30); encoder?.state !== 'closed' && encoder?.close(); encoder = null; size = w + 'x' + h;
-  for (const profile of ['6400', '4d00', '42e0']) for (const hardwareAcceleration of ['prefer-hardware', 'no-preference']) {
+  for (const profile of ['6400', '4d00', '42e0']) if (!mute.has(profile)) for (const hardwareAcceleration of ['prefer-hardware', 'no-preference']) {
     const c = { codec: 'avc1.' + profile + level(w, h, fps), width: w, height: h, framerate: fps, bitrate: bitrate * 1e6, latencyMode: 'realtime', hardwareAcceleration, avc: { format: 'annexb' } };
     if (!(await VideoEncoder.isConfigSupported(c).catch(() => ({}))).supported) continue;
-    const mine = ++epoch;
+    const mine = ++epoch; let out = 0;
     const e = new VideoEncoder({ error: x => { if (mine === epoch) { say('Codificador: ' + x.message); size = ''; } }, output: (chunk) => {
-      if (mine !== epoch) return;
+      if (mine !== epoch) return; out++;
       const b = new Uint8Array(11 + chunk.byteLength), d = new DataView(b.buffer);
       b[0] = chunk.type === 'key' ? 1 : 0; d.setBigInt64(1, BigInt(chunk.timestamp), true); d.setUint16(9, 0, true); chunk.copyTo(b.subarray(11)); send(0x11, b); sent++; bytes += b.length;
     } });
     e.configure(c); encoder = e; forceKey = true;
+    const check = () => { if (mine !== epoch || out) return; if (e.encodeQueueSize < 2) { watch = setTimeout(check, 500); return; } if (mute.size < 2) { mute.add(profile); size = ''; } else say('O codificador deste celular não respondeu. Toque em Parar e Iniciar.'); };
+    watch = setTimeout(check, 1200);
     const b = new Uint8Array(11), d = new DataView(b.buffer); b[0] = 1; d.setUint16(1, w, true); d.setUint16(3, h, true); d.setUint16(5, fps, true); b[7] = 8; send(0x10, b); state(); return true;
   }
   say('Este navegador não codifica H.264 neste tamanho.'); return false;
