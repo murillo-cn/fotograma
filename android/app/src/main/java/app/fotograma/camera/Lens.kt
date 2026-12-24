@@ -130,7 +130,7 @@ object Catalog {
         for (s in map.getOutputSizes(MediaCodec::class.java).orEmpty().distinct()) {
             val ratio = s.width.toFloat() / s.height
             val known = abs(ratio - 16 / 9f) < 0.02f || abs(ratio - 4 / 3f) < 0.02f
-            if (!known || s.height < 720 || s.width > 4096 || !VideoEncoder.supports(Codec.H264, s.width, s.height) && !VideoEncoder.supports(Codec.HEVC, s.width, s.height)) continue
+            if (!known || s.height < 720 || s.width > 3840 || !VideoEncoder.supports(Codec.H264, s.width, s.height) && !VideoEncoder.supports(Codec.HEVC, s.width, s.height)) continue
             val shortest = map.getOutputMinFrameDuration(MediaCodec::class.java, s)
             val fastest = if (shortest > 0) (1_000_000_000.0 / shortest + 0.5).toInt() else 30
             for (f in listOf(24, 25, 30, 50, 60)) if (f in fixed && f <= fastest) modes += VideoMode(s.width, s.height, f, false)
