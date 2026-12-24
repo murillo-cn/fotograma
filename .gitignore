@@ -1,0 +1,13 @@
+target/
+node_modules/
+dist/
+*.exe
+*.dll
+!*.def
+vcam/out/
+build/
+.gradle/
+*.apk
+local.properties
+.svelte-kit/
+*.keystore
