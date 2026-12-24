@@ -1,0 +1,26 @@
+name: mac-obs
+# Webcam no Mac pela câmera real do OBS. Usa o CLI de uma execução do fluxo mac.
+on:
+  workflow_dispatch:
+    inputs:
+      run_id: { required: true }
+permissions: { contents: read, actions: read }
+jobs:
+  obs:
+    strategy: { fail-fast: false, matrix: { os: [macos-15, macos-26] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: cli-mac, path: cli, run-id: "${{ inputs.run_id }}", github-token: "${{ github.token }}" }
+      - run: brew install ffmpeg 2>&1 | tail -1
+      - run: bash tests/obs-mac.sh
+      - timeout-minutes: 4
+        run: |
+          chmod +x cli/fotograma-cli
+          for c in /bin/bash "$(readlink -f "$(which ffmpeg)")" /usr/local/opt/runner/provisioner/provisioner /opt/hca/hosted-compute-agent /opt/hca/start_hca.sh; do
+            for db in "/Library/Application Support/com.apple.TCC/TCC.db" "$HOME/Library/Application Support/com.apple.TCC/TCC.db"; do
+              sudo sqlite3 "$db" "insert or replace into access(service,client,client_type,auth_value,auth_reason,auth_version,indirect_object_identifier,flags) values('kTCCServiceCamera','$c',1,2,3,1,'UNUSED',0)"; done; done
+          ffmpeg -hide_banner -f avfoundation -list_devices true -i "" 2>&1 | grep -v "^Error" || true
+          FG_CAM="OBS Virtual Camera" FG_LOG=/tmp/motor.log python3 tests/e2e.py cli/fotograma-cli ffmpeg || { head -40 /tmp/motor.log; exit 1; }

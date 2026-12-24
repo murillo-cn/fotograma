@@ -1,7 +1,6 @@
 name: mac
 on:
   workflow_dispatch:
-    inputs: { obs: { type: boolean, default: true } }
   push:
     branches: [main]
     paths: [engine/**, desktop/**, tests/e2e.py, tests/render.py, .github/workflows/mac.yml]
@@ -47,21 +46,3 @@ jobs:
           open /Applications/Fotograma.app --env FOTOGRAMA_LOG=/tmp/app.log; sleep 12
           screencapture -x -t jpg /tmp/t.jpg; sips -Z 1400 -s formatOptions 60 /tmp/t.jpg --out /tmp/t2.jpg >/dev/null; echo "FOTO app $(base64 < /tmp/t2.jpg | tr -d '\n')"
           cut -c1-300 /tmp/app.log | head -20; pgrep -x fotograma && echo "ok   aberto"
-  obs:
-    needs: motor
-    if: ${{ !cancelled() }}
-    strategy: { fail-fast: false, matrix: { os: [macos-15, macos-26] } }
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with: { name: cli-mac, path: cli }
-      - run: brew install ffmpeg 2>&1 | tail -1
-      - run: bash tests/obs-mac.sh
-      - run: |
-          chmod +x cli/fotograma-cli
-          for c in /bin/bash "$(readlink -f "$(which ffmpeg)")" /usr/local/opt/runner/provisioner/provisioner /opt/hca/hosted-compute-agent /opt/hca/start_hca.sh; do
-            for db in "/Library/Application Support/com.apple.TCC/TCC.db" "$HOME/Library/Application Support/com.apple.TCC/TCC.db"; do
-              sudo sqlite3 "$db" "insert or replace into access(service,client,client_type,auth_value,auth_reason,auth_version,indirect_object_identifier,flags) values('kTCCServiceCamera','$c',1,2,3,1,'UNUSED',0)"; done; done
-          FG_CAM="OBS Virtual Camera" FG_LOG=/tmp/motor.log python3 tests/e2e.py cli/fotograma-cli ffmpeg; r=$?; head -40 /tmp/motor.log; exit $r
