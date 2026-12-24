@@ -18,7 +18,7 @@ fn main() {
         let (mut frames, mut bytes) = (0, 0);
         loop {
             match s.next() {
-                Ok((0x11, f)) => { frames += 1; bytes += f.len(); out.write_all(&f[11..]).unwrap(); if frames % 30 == 0 { println!("quadros {frames} bytes {bytes}"); } }
+                Ok((0x11, f)) => { frames += 1; bytes += f.len(); out.write_all(&f[11..]).unwrap(); if frames % 30 == 0 { let _ = s.outbox.send((0x20, 0i64.to_le_bytes().to_vec())); println!("quadros {frames} bytes {bytes}"); } }
                 Ok((0x10, c)) => println!("config {}x{}", u16::from_le_bytes([c[1], c[2]]), u16::from_le_bytes([c[3], c[4]])),
                 Ok((1, h)) => { println!("hello {}", String::from_utf8_lossy(&h)); let _ = s.outbox.send((0x20, 0i64.to_le_bytes().to_vec())); }
                 Ok((0x21, _)) => println!("pong"),
