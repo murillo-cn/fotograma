@@ -8,7 +8,8 @@ const wd = async (method, url, body) => { const r = await fetch('http://127.0.0.
   const out = `safari-${where}.h264`, rx = cp.spawn(bin, [out, ip]); let log = ''; rx.stdout.on('data', d => log += d); rx.stderr.on('data', d => log += d);
   const driver = cp.spawn('safaridriver', ['-p', '4723'], { stdio: 'inherit' }); await sleep(3000);
   const caps = { browserName: 'safari', 'webkit:WebRTC': { DisableInsecureMediaCapture: true, DisableICECandidateFiltering: false }, ...(where === 'ios' && { platformName: 'iOS', 'safari:useSimulator': true, 'safari:deviceType': 'iPhone' }) };
-  const s = await wd('POST', '/session', { capabilities: { alwaysMatch: caps } }), base = '/session/' + s.sessionId, js = script => wd('POST', base + '/execute/sync', { script, args: [] });
+  let s; for (let i = 0; !s; i++) s = await wd('POST', '/session', { capabilities: { alwaysMatch: caps } }).catch(e => { if (i > 2) throw e; console.log('      de novo:', e.message.slice(0, 90)); }); // o simulador demora a abrir o Safari
+  const base = '/session/' + s.sessionId, js = script => wd('POST', base + '/execute/sync', { script, args: [] });
   console.log('     ', JSON.stringify(s.capabilities).slice(0, 120));
   try {
     await wd('POST', base + '/url', { url: 'http://localhost:8098/' + log.split('\n')[0] });

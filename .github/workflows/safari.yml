@@ -1,14 +1,14 @@
 name: safari
 # App web no Safari do macOS e no do simulador de iPhone, com o mesmo rtc.rs do motor.
 on:
-  workflow_dispatch:
+  workflow_dispatch: { inputs: { onde: { type: string, default: '["mac","ios"]' } } }
   push: { paths: [engine/web/**, engine/src/rtc.rs, tests/safari.cjs, tests/receptor/**, .github/workflows/safari.yml] }
 permissions: { contents: read }
 jobs:
   safari:
     runs-on: macos-latest
     timeout-minutes: 25
-    strategy: { fail-fast: false, matrix: { onde: [mac, ios] } }
+    strategy: { fail-fast: false, matrix: { onde: "${{ fromJSON(inputs.onde || '[\"mac\",\"ios\"]') }}" } }
     steps:
       - uses: actions/checkout@v4
       - run: cargo build --release --manifest-path tests/receptor/Cargo.toml & brew install ffmpeg >/dev/null 2>&1; wait
@@ -16,7 +16,7 @@ jobs:
       - if: matrix.onde == 'ios'
         run: |
           id=$(xcrun simctl list devices available | grep -E "iPhone" | tail -1 | grep -oE "[0-9A-F-]{36}")
-          xcrun simctl boot $id; xcrun simctl bootstatus $id; xcrun simctl list devices booted
+          xcrun simctl boot $id; xcrun simctl bootstatus $id; xcrun simctl launch $id com.apple.mobilesafari; sleep 15
       - run: node tests/safari.cjs ${{ matrix.onde }} tests/receptor/target/release/receptor $(ipconfig getifaddr en0)
       - if: always()
         uses: actions/upload-artifact@v4
