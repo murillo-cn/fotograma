@@ -27,6 +27,8 @@ async fn blocking<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> 
 async fn call(command: String, args: Value) -> Result<Value, String> {
     blocking(move || match (command.as_str(), engine()) {
         ("systemSetup", _) => vcam::setup(),
+        #[cfg(target_os = "macos")]
+        ("saveFile", _) => vcam::save_file(&args),
         // Sem motor a janela ainda abre e explica o motivo.
         ("snapshot", Err(e)) => Ok(json!({ "events": [{ "event": "fatal", "text": e }], "look": { "grade": fotograma_core::grade::Grade::default(),
             "framing": fotograma_core::grade::Framing::default(), "monitor": fotograma_core::engine::Monitor::default() }, "presets": [], "luts": [], "ui": {}, "recordDir": "" })),

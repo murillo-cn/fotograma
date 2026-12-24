@@ -43,7 +43,7 @@
   const applyPreset = (p) => { grade = p.grade; if (p.framing) framing = p.framing; applied = p.id; sendLook({ grade, framing }); };
   const savePreset = attempt(async () => { presets = await call("presetSave", saving); applied = presets.at(-1).id; saving = null; });
   const removePreset = attempt(async (p) => { presets = await call("presetDelete", { id: p.id }); });
-  const exportPreset = attempt(async (p) => download(p.name + ".fotograma.json", JSON.stringify(await call("presetExport", { id: p.id }), null, 1)));
+  const exportPreset = attempt(async (p) => await download(p.name + ".fotograma.json", JSON.stringify(await call("presetExport", { id: p.id }), null, 1)));
   const pick = (accept) => new Promise((ok) => { const i = Object.assign(document.createElement("input"), { type: "file", accept }); i.onchange = () => ok(i.files[0]); i.click(); });
   const importPreset = attempt(async () => { const f = await pick(".json"); if (f) { const r = await call("presetImport", { text: await f.text() }); presets = r.presets; luts = r.luts; } });
   const importLut = attempt(async () => { const f = await pick(".cube"); if (f) { const r = await call("lutImport", { name: f.name, text: await f.text() }); luts = r.luts; put({ lutCreative: r.id }); } });

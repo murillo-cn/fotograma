@@ -59,6 +59,7 @@ export function latest(send) {
 }
 
 export function download(name, text) {
+  if (tauri && PC === "Mac") return call("saveFile", { name, text }); // o WebKit do app não baixa blobs
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([text], { type: "application/json" }));
   a.download = name;

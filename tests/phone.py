@@ -26,7 +26,7 @@ class Phone:
         subprocess.run(["openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:P-256", "-nodes", "-days", "30", "-subj", "/CN=Fotograma", "-keyout", key, "-out", self.crt], capture_output=True, check=True)
         self.fingerprint = hashlib.sha256(ssl.PEM_cert_to_DER_cert(open(self.crt).read())).hexdigest()
         self.ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER); self.ctx.minimum_version = ssl.TLSVersion.TLSv1_3; self.ctx.load_cert_chain(self.crt, key)
-        self.sock = socket.socket(); self.sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); self.sock.bind(("127.0.0.1", port)); self.port = self.sock.getsockname()[1]; self.sock.listen()
+        self.sock = socket.socket(); self.sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); self.sock.bind((os.environ.get("FG_BIND", "127.0.0.1"), port)); self.port = self.sock.getsockname()[1]; self.sock.listen()
         threading.Thread(target=self.accept, daemon=True).start()
     def accept(self):
         while True:

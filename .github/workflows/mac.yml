@@ -43,6 +43,9 @@ jobs:
           hdiutil attach "$D" -nobrowse | tail -1; cp -R /Volumes/Fotograma*/Fotograma.app /Applications/
           codesign -dv --verbose=2 /Applications/Fotograma.app 2>&1 | head -12; codesign --verify --deep --strict /Applications/Fotograma.app && echo "ok   assinatura íntegra"
           lipo -archs /Applications/Fotograma.app/Contents/MacOS/*
-          open /Applications/Fotograma.app --env FOTOGRAMA_LOG=/tmp/app.log; sleep 12
-          screencapture -x -t jpg /tmp/t.jpg; sips -Z 1400 -s formatOptions 60 /tmp/t.jpg --out /tmp/t2.jpg >/dev/null; echo "FOTO app $(base64 < /tmp/t2.jpg | tr -d '\n')"
-          cut -c1-300 /tmp/app.log | head -20; pgrep -x fotograma && echo "ok   aberto"
+      - run: (brew install ffmpeg 2>&1 | tail -1); bash tests/app-mac.sh
+      - run: cp tests/appweb.cjs /tmp/ && cd desktop && npm i --no-save playwright && npx playwright install chromium-headless-shell chromium
+      - run: |
+          cd engine && cargo build --release --target-dir /tmp/cli 2>&1 | tail -1; cd ..; pkill -x fotograma; sleep 2
+          (FOTOGRAMA_WEB=http://localhost:8099/ /tmp/cli/release/fotograma-cli bridge 47990 > /tmp/ponte.log 2>&1 &)
+          NODE_PATH=$PWD/desktop/node_modules node tests/appweb.cjs || { tail -20 /tmp/ponte.log; exit 1; }
