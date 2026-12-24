@@ -1,7 +1,8 @@
 <script>
   import { call } from "./api.js";
   let { usb, connected, listening, camera, close } = $props();
-  let mode = $state("app"), data = $state(null), phones = $state([]), address = $state(""), error = $state("");
+  let mode = $state("app"), data = $state(null), phones = $state([]), address = $state(""), error = $state(""), done = $state(false), busy = $state(false);
+  const setup = async () => { busy = true; error = ""; try { await call("systemSetup"); done = true; } catch (e) { error = e; } busy = false; };
   const load = async () => { data = await call("pairing"); phones = await call("phones"); };
   load();
   const connect = async () => { error = ""; try { await call("connect", { address }); if (address) close(); } catch (e) { error = e; } };
@@ -29,6 +30,7 @@
       <button class="text auto" onclick={() => { address = ""; connect(); }}>Voltar à busca automática</button>
       {#if phones.length}<h3>Celulares pareados</h3>
         <ul>{#each phones as p}<li><span>{p.name}{p.fingerprint === connected ? " (conectado)" : ""}</span><button class="text" onclick={async () => { await call("forget", { fingerprint: p.fingerprint }); load(); }}>Esquecer</button></li>{/each}</ul>{/if}
+      {#if !camera?.system && !done}<h3>Firewall e apps em administrador</h3><p>Se o QR não conecta, ou o OBS aberto como administrador não vê a webcam, libere uma vez.</p><button class="btn auto" disabled={busy} onclick={setup}>Liberar no Windows</button>{/if}
       {#if listening?.errors?.length}<p class="err">{listening.errors.join(". ")}</p>{/if}
       {#if camera?.error}<p class="err">Webcam virtual: {camera.error}</p>{/if}
     </div>
