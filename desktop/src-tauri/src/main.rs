@@ -5,7 +5,7 @@ mod vcam;
 
 use std::sync::{Arc, OnceLock};
 
-use fotograma_core::{proto, web, App};
+use fotograma_core::{proto, rtc, web, App};
 use serde_json::{json, Value};
 use tauri::ipc::Response;
 use tauri::menu::{Menu, MenuItem};
@@ -62,7 +62,9 @@ fn firewall(add: bool) -> bool {
     netsh(&["delete", "rule", name]);
     let ports = format!("localport={},{}", proto::LISTEN_PORT, web::PORT);
     // Só a rede local: a porta nunca fica aberta para a internet.
-    !add || netsh(&["add", "rule", name, "dir=in", "action=allow", "protocol=TCP", &ports, "profile=any", "remoteip=localsubnet"])
+    let udp = format!("localport={}", rtc::PORT);
+    !add || [("protocol=TCP", &ports), ("protocol=UDP", &udp)].iter()
+        .all(|(p, ports)| netsh(&["add", "rule", name, "dir=in", "action=allow", p, ports, "profile=any", "remoteip=localsubnet"]))
 }
 
 fn show_main(app: &AppHandle) {

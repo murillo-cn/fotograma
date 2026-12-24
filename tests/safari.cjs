@@ -9,12 +9,22 @@ const wd = async (method, url, body) => { const r = await fetch('http://127.0.0.
   const driver = cp.spawn('safaridriver', ['-p', '4723'], { stdio: 'inherit' }); await sleep(3000);
   const caps = { browserName: 'safari', 'webkit:WebRTC': { DisableInsecureMediaCapture: true, DisableICECandidateFiltering: false }, ...(where === 'ios' && { platformName: 'iOS', 'safari:useSimulator': true, 'safari:deviceType': 'iPhone' }) };
   const s = await wd('POST', '/session', { capabilities: { alwaysMatch: caps } }), base = '/session/' + s.sessionId, js = script => wd('POST', base + '/execute/sync', { script, args: [] });
-  console.log('     ', JSON.stringify(s.capabilities).slice(0, 300));
+  console.log('     ', JSON.stringify(s.capabilities).slice(0, 120));
   try {
     await wd('POST', base + '/url', { url: 'http://localhost:8098/' + log.split('\n')[0] });
     console.log('     ', JSON.stringify(await js('return { ua: navigator.userAgent, seguro: isSecureContext, VideoEncoder: !!self.VideoEncoder, RTC: !!self.RTCPeerConnection, camera: !!navigator.mediaDevices, processor: !!self.MediaStreamTrackProcessor }')));
     for (let i = 0; i < 40 && !/quadros 60/.test(log); i++) await sleep(500);
     console.log('      página:', await js("return document.getElementById('info').textContent"), '|', JSON.stringify(await js("const v = document.getElementById('v'), t = v.srcObject?.getVideoTracks()[0]; return { w: v.videoWidth, h: v.videoHeight, ajustes: t?.getSettings(), recursos: t?.getCapabilities?.() }")).slice(0, 900));
+    console.log('      codificador:', JSON.stringify(await js("return { estado: encoder?.state, fila: encoder?.encodeQueueSize, dropped, enviados: frames, canal: ws?.bufferedAmount }")));
+    // Quais configurações o codificador deste Safari entrega de fato, com quadros sintéticos.
+    console.log('      sondagem:', JSON.stringify(await wd('POST', base + '/execute/async', { args: [], script: `const done = arguments[0]; (async () => { const res = {};
+      for (const [w, h] of [[1280, 720], [640, 480]]) for (const codec of ['avc1.64002a', 'avc1.42e028']) for (const latencyMode of ['realtime', 'quality']) for (const hardwareAcceleration of ['prefer-hardware', 'no-preference', 'prefer-software']) for (const format of ['annexb', 'avc']) {
+        const c = { codec, width: w, height: h, framerate: 30, bitrate: 4e6, latencyMode, hardwareAcceleration, avc: { format } }, k = [w, codec.slice(5, 9), latencyMode, hardwareAcceleration, format].join(' ');
+        if (!(await VideoEncoder.isConfigSupported(c).catch(() => ({}))).supported) { res[k] = 'nao'; continue; }
+        let n = 0, err; const e = new VideoEncoder({ output: () => n++, error: x => err = x.message }); e.configure(c); const cv = new OffscreenCanvas(w, h), g = cv.getContext('2d');
+        for (let i = 0; i < 10; i++) { g.fillStyle = 'rgb(' + i * 20 + ',90,90)'; g.fillRect(0, 0, w, h); const f = new VideoFrame(cv, { timestamp: i * 33333 }); try { e.encode(f, { keyFrame: !i }); } catch (x) { err = x.message; } f.close(); await new Promise(r => setTimeout(r, 15)); }
+        await new Promise(r => setTimeout(r, 250)); res[k] = err || n; try { e.close(); } catch {} }
+      done(res); })().catch(e => done('' + e))` })));
     const png = await wd('GET', base + '/screenshot'); fs.writeFileSync(`safari-${where}.png`, Buffer.from(png, 'base64'));
   } finally { await wd('DELETE', base).catch(() => {}); await sleep(1500); driver.kill(); rx.kill(); site.close(); }
   console.log(log.replace(/t=\w+/, 't=…').split('\n').filter(l => !/quadros \d*[1-9]\d$/.test(l)).map(l => '      ' + l.slice(0, 700)).slice(0, 14).join('\n'));

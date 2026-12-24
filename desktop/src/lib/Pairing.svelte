@@ -1,7 +1,7 @@
 <script>
   import { call } from "./api.js";
   let { usb, connected, listening, camera, close } = $props();
-  let mode = $state("app"), data = $state(null), phones = $state([]), address = $state(""), error = $state(""), done = $state(false), busy = $state(false);
+  let mode = $state("browser"), data = $state(null), phones = $state([]), address = $state(""), error = $state(""), done = $state(false), busy = $state(false);
   const setup = async () => { busy = true; error = ""; try { await call("systemSetup"); done = true; } catch (e) { error = e; } busy = false; };
   const load = async () => { data = await call("pairing"); phones = await call("phones"); };
   load();
@@ -13,9 +13,10 @@
   <h2>Conectar um celular</h2>
   <div class="cols">
     <div class="qr">
-      <div class="seg"><button class:on={mode === "app"} onclick={() => (mode = "app")}>App Fotograma</button><button class:on={mode === "browser"} onclick={() => (mode = "browser")}>Pelo navegador</button></div>
+      <div class="seg"><button class:on={mode === "browser"} onclick={() => (mode = "browser")}>Sem instalar</button><button class:on={mode === "app"} onclick={() => (mode = "app")}>App instalado</button></div>
       <div class="code">{#if data?.[mode].svg}{@html data[mode].svg}{:else}<p>{data ? "Sem rede local. Use o cabo USB ou conecte o PC ao Wi-Fi." : ""}</p>{/if}</div>
       {#if mode === "app"}<p>No app, toque em <b>Conectar por QR</b>. PC e celular precisam estar na mesma rede.</p>
+      {:else if data?.webApp}<p>Aponte a câmera do celular, abra o link e permita a câmera. PC e celular no mesmo Wi-Fi. No iPhone, requer iOS 16.4.</p>
       {:else}<p>Aponte a câmera do celular e abra o link. O aviso de certificado é esperado: a conexão é cifrada com a chave deste PC. Toque em <b>Avançado</b> e continue. No iPhone, requer iOS 16.4.</p>{/if}
     </div>
     <div class="side">
