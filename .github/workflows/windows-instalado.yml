@@ -28,6 +28,13 @@ jobs:
       - name: Celular simulado até a webcam
         if: always()
         run: python tests/e2e.py baixado/cli-de-testes/fotograma-cli.exe (Get-Command ffmpeg).Source
+      - name: App web
+        if: always()
+        run: |
+          $env:FOTOGRAMA_WEB = "http://localhost:8099/"
+          $m = Start-Process baixado/cli-de-testes/fotograma-cli.exe -ArgumentList "bridge 47990" -NoNewWindow -PassThru
+          node tests/appweb.cjs; $c = $LASTEXITCODE
+          Stop-Process $m.Id; exit $c
       - name: Janela do programa
         if: always()
         run: |
