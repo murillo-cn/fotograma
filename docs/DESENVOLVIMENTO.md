@@ -64,6 +64,8 @@ Só no macOS: `cd ios && ./build-ipa.sh`.
 
 `tests/phone_serve.py` mantém um celular simulado para desenvolver sem aparelho. Interface no navegador: `npm run dev` em `desktop/`, com `fotograma-cli bridge 47990`.
 
+A conexão por cabo existe no motor, mas fica desligada até ser validada com aparelhos reais. Para experimentar: `FOTOGRAMA_USB=1`.
+
 Diagnóstico no programa instalado: `FOTOGRAMA_LOG=C:\caminho\log.txt` grava os eventos do motor.
 
 ## Hospedar o app web

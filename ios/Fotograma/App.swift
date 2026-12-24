@@ -68,7 +68,7 @@ struct Screen: View {
     private var connection: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(camera.link.map { "Procurando \($0.host). Abra o Fotograma no computador, na mesma rede." }
-                ?? "Abra o Fotograma no computador e leia o QR, ou use o cabo USB. Endereço deste iPhone: \(Network4.address() ?? "sem Wi-Fi")")
+                ?? "Abra o Fotograma no computador e leia o QR, no mesmo Wi-Fi. Deixe o iPhone carregando: a câmera gasta muita bateria, principalmente em 4K. Endereço deste iPhone: \(Network4.address() ?? "sem Wi-Fi")")
                 .font(.system(size: 13)).foregroundColor(dim)
             HStack(spacing: 8) {
                 button(camera.scanning ? "Cancelar leitura" : "Conectar por QR", on: !camera.scanning, wide: true) { camera.scan(!camera.scanning) }

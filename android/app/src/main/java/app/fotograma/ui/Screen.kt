@@ -133,7 +133,7 @@ private fun Connection(state: UiState, onScan: (Boolean) -> Unit, onForget: () -
         Text(when {
             state.link != null && state.dialError != null -> "Sem resposta de ${state.link.host}. Abra o Fotograma no computador e confira se os dois estão na mesma rede."
             state.link != null -> "Procurando ${state.link.host}"
-            else -> "Abra o Fotograma no computador, na mesma rede ou pelo cabo USB. Endereço deste celular: ${state.address ?: "sem Wi-Fi"}"
+            else -> "Abra o Fotograma no computador, no mesmo Wi-Fi. Deixe o celular carregando: a câmera gasta muita bateria, principalmente em 4K. Endereço deste celular: ${state.address ?: "sem Wi-Fi"}"
         }, color = Dim, fontSize = 13.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(if (state.scanning) "Cancelar leitura" else "Conectar por QR", Modifier.weight(1f), primary = !state.scanning) { onScan(!state.scanning) }

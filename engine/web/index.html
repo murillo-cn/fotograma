@@ -11,8 +11,8 @@ button.go{background:#e8e8e6;color:#111;font-weight:600;flex:1;min-width:120px}
 #info{position:fixed;top:calc(10px + env(safe-area-inset-top));left:14px;right:14px;font-variant-numeric:tabular-nums;text-shadow:0 1px 3px #000}
 label{display:flex;gap:8px;align-items:center;width:100%}input[type=range]{flex:1;accent-color:#e8e8e6;height:32px}#dica{position:fixed;left:16px;right:16px;top:calc(44px + env(safe-area-inset-top));height:auto;padding:12px 14px;text-align:left}[hidden]{display:none!important}
 </style>
-<video id="v" playsinline muted autoplay></video><div id="info">Toque em Iniciar e permita o uso da câmera.</div>
-<button id="dica" hidden>Para abrir sem o QR: Compartilhar, Adicionar à Tela de Início. Toque para fechar.</button>
+<video id="v" playsinline muted autoplay></video><div id="info">Toque em Iniciar e permita o uso da câmera. Deixe o celular carregando.</div>
+<button id="dica" hidden>Deixe o celular carregando: a câmera gasta muita bateria, principalmente em 4K. Para abrir sem o QR: Compartilhar, Adicionar à Tela de Início. Toque para fechar.</button>
 <div id="bar"><label id="zl" hidden>Zoom<input id="zoom" type="range" step="0.1"></label><select id="cam" hidden aria-label="Câmera"></select><select id="res" aria-label="Qualidade"><option value="1920x1080x30">1080p 30</option><option value="1920x1080x60">1080p 60</option><option value="3840x2160x30">4K 30</option><option value="1280x720x30">720p 30</option></select><button class="go" id="go">Iniciar</button></div>
 <script>
 'use strict';

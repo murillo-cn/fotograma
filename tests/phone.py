@@ -52,7 +52,7 @@ class Phone:
     def state(self):
         w, h, fps, codec, bits, *_ = self.meta
         return {"lens": "0", "width": w, "height": h, "fps": fps, "codec": codec, "bitrate": 40, "profile": "sdr", "ae": "auto", "iso": 200, "shutterNs": 16666667, "ev": 0, "wb": "auto", "kelvin": 5200, "tint": 0,
-            "af": "continuous", "focus": 0.3, "zoom": 1, "torch": False, "ois": True, "eis": False, "aeLock": False, "awbLock": False, "afLock": False, "battery": 82, "charging": True, "thermal": "Normal", "dropped": 0}
+            "af": "continuous", "focus": 0.3, "zoom": 1, "torch": False, "ois": True, "eis": False, "aeLock": False, "awbLock": False, "afLock": False, "battery": 82, "charging": False, "thermal": "Normal", "dropped": 0}
     def serve(self, raw):
         self.sessions += 1; raw.settimeout(5); raw.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
         c = self.ctx.wrap_socket(raw, server_side=True); q = queue.Queue(); lock = threading.Lock(); alive = [True]; c.settimeout(None); c.sendall(b"FGRM\2\0\0\0")

@@ -129,8 +129,9 @@
       {#if connected}
         <p class="phone">{connected.name}</p>
         <p class="meta">{connected.via}{cam.battery != null ? `, bateria ${cam.battery}%${cam.charging ? " carregando" : ""}` : ""}{cam.thermal ? `, temperatura ${String(cam.thermal).toLowerCase()}` : ""}</p>
+        {#if cam.charging === false}<p class="meta low">Deixe o celular carregando: a câmera gasta muita bateria{cam.height >= 2160 || cam.width >= 3840 ? ", ainda mais em 4K" : ""}.</p>{/if}
         <div class="lenses">{#each hello?.lenses ?? [] as l}<button class:on={cam.lens === l.id} title={l.label} onclick={() => setCam({ lens: l.id })}>{l.label}</button>{/each}</div>
-      {:else}<p class="meta">{ev.disconnected ? ev.disconnected.reason + "." : ""} Procurando na rede e no cabo…</p>{/if}
+      {:else}<p class="meta">{ev.disconnected ? ev.disconnected.reason + "." : ""} Procurando na rede…</p>{/if}
       <div class="acts"><button class="btn" class:main={!connected} onclick={() => (pairing = true)}>{connected ? "Conexões" : "Conectar celular"}</button>{#if !connected}<button class="text" onclick={toggleTest}>{testing ? "Parar teste" : "Imagem de teste"}</button>{/if}</div>
     </div>
     {#if ev.camera?.mac && (!ev.camera.ready || ev.camera.state > 2)}<div class="block">
@@ -171,7 +172,7 @@
       </div>
       {#if !live}<div class="empty">
         {#if ev.fatal}<p>{ev.fatal.text}</p>{:else if ev.decodeError}<p>{ev.decodeError.text}</p>{#if hello?.codecs?.includes("h264")}<button class="btn main" onclick={() => setCam({ codec: "h264" })}>Usar H.264</button>{/if}
-        {:else if connected}<p>Aguardando a imagem do celular…</p>{:else}<p>Nenhuma imagem ainda</p><span>Conecte um celular por QR Code, Wi-Fi ou cabo USB.</span>{/if}</div>{/if}
+        {:else if connected}<p>Aguardando a imagem do celular…</p>{:else}<p>Nenhuma imagem ainda</p><span>Conecte um celular por QR Code, no mesmo Wi-Fi.</span>{/if}</div>{/if}
       {#if notice}<p class="notice selectable" class:bad={notice.bad} role="status">{notice.text}</p>{/if}
     </div>
     <div class="tools-bar">
@@ -200,7 +201,7 @@
     </div>
   </aside>
 </div>
-{#if pairing}<Pairing usb={ev.usb} connected={connected?.fingerprint} listening={ev.listening} camera={ev.camera} close={() => (pairing = false)} />{/if}
+{#if pairing}<Pairing connected={connected?.fingerprint} listening={ev.listening} camera={ev.camera} close={() => (pairing = false)} />{/if}
 {#if approve}<div class="ask" role="alertdialog" aria-label="Autorizar celular"><div><p><b>{approve.name}</b> quer ser sua webcam</p><p class="meta">Código <b class="num">{approve.code}</b>. Confira se é o mesmo no celular.</p></div><button class="btn" onclick={() => { call("approve", { ok: false }); approve = null; }}>Recusar</button><button class="btn main" onclick={() => { call("approve", { ok: true }); approve = null; }}>Autorizar</button></div>
 {:else if code}<div class="ask"><div><p>Confirme no celular</p><p class="meta">{#if code.mismatch}Os códigos não batem. Não confirme.{:else}Código <b class="num">{code.code}</b>{/if}</p></div></div>{/if}
 
@@ -212,6 +213,7 @@
   .rec { position: relative; } .stop { display: flex; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; } .stop i { width: 9px; height: 9px; border-radius: 5px; background: var(--rec); }
   .menu { position: absolute; right: 0; top: 36px; z-index: 5; width: 320px; padding: 14px; display: grid; gap: 10px; background: var(--panel); border: 1px solid var(--rail); border-radius: 6px; } .menu input[type="text"] { margin-top: 4px; }
   aside { background: var(--panel); min-height: 0; display: flex; flex-direction: column; } .left { border-right: 1px solid var(--line); } .right { border-left: 1px solid var(--line); }
+  .meta.low { color: var(--warn); margin-top: 4px; }
   .block { padding: 14px; border-bottom: 1px solid var(--line); } .block:last-child { border: 0; } .grow { flex: 1; overflow-y: auto; min-height: 0; } .phone { font-size: 14px; } .meta { color: var(--mid); } .acts { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; white-space: nowrap; margin-top: 12px; }
   .lenses { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 10px; } .lenses button { min-width: 40px; max-width: 100%; height: 28px; padding: 0 9px; border-radius: 4px; background: var(--deep); color: var(--mid); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .lenses .on { background: var(--text); color: #141414; font-weight: 600; }
   ul { list-style: none; padding: 0; margin: 0 -8px; } li { display: flex; align-items: center; height: 28px; border-radius: 4px; padding-right: 8px; } li:hover { background: #222221; } li.on { background: var(--raise); } .name { flex: 1; text-align: left; height: 100%; padding-left: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .tag { color: var(--dim); font-size: 11.5px; }

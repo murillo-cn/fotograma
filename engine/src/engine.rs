@@ -325,7 +325,7 @@ impl Network {
         }
     }
 
-    /// Cabo primeiro (menos variação de latência), depois celulares pareados na
+    /// Cabo, se ligado por FOTOGRAMA_USB (experimental), depois celulares pareados na
     /// rede, o último endereço que funcionou, e só então uma varredura.
     fn find_phone(&self, pc: &str) -> Option<(proto::Connection, String, Route)> {
         self.shared.emit(json!({ "event": "searching" }));
@@ -337,16 +337,19 @@ impl Network {
                 Err(e) => { self.shared.status(&format!("{address}: {e}")); None }
             };
         }
-        let android = usb::android(proto::DEFAULT_PORT);
-        self.shared.emit(json!({ "event": "usb", "adb": android.installed, "unauthorized": android.unauthorized, "devices": android.addresses.len() }));
-        for address in android.addresses {
-            if let Ok(c) = open(&address) {
-                return Some((c, address, Route::Usb));
+        // Desligado até ser validado com aparelhos reais: o programa promete só Wi-Fi.
+        if std::env::var_os("FOTOGRAMA_USB").is_some() {
+            let android = usb::android(proto::DEFAULT_PORT);
+            self.shared.emit(json!({ "event": "usb", "adb": android.installed, "unauthorized": android.unauthorized, "devices": android.addresses.len() }));
+            for address in android.addresses {
+                if let Ok(c) = open(&address) {
+                    return Some((c, address, Route::Usb));
+                }
             }
-        }
-        for sock in usb::iphones(proto::DEFAULT_PORT) {
-            if let Ok(c) = proto::Connection::over(sock, self.tls.clone(), pc) {
-                return Some((c, "USB".into(), Route::Usb));
+            for sock in usb::iphones(proto::DEFAULT_PORT) {
+                if let Ok(c) = proto::Connection::over(sock, self.tls.clone(), pc) {
+                    return Some((c, "USB".into(), Route::Usb));
+                }
             }
         }
         let known = identity::phones();

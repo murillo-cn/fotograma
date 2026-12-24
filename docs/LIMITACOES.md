@@ -1,8 +1,12 @@
 # Limitações reais
 
+**Todas as plataformas:** só Wi-Fi, sem imagem pelo cabo. O consumo de bateria é alto, principalmente em 4K: use com o celular carregando.
+
 ## O que ainda não foi validado
 
 Esta versão foi testada em um Windows real de servidor, em máquina virtual sem GPU, com celular simulado. Não houve acesso a GPU nem a celulares.
+
+Em uso real já foram confirmados o iPhone pelo navegador com a webcam no Google Meet, no Windows, e a instalação do app Android.
 
 | Item | Situação |
 |---|---|
@@ -33,7 +37,6 @@ Esta versão foi testada em um Windows real de servidor, em máquina virtual sem
 - A webcam depende da câmera virtual do OBS, instalada e autorizada uma vez, e aparece com o nome **OBS Virtual Camera**. O Fotograma e o OBS não podem usar essa câmera ao mesmo tempo.
 - A saída da webcam é sempre 1920×1080. Outras proporções ganham barras pretas. A gravação mantém a resolução original.
 - Programa sem assinatura paga da Apple: o macOS bloqueia a primeira abertura.
-- Conexão por cabo não foi testada no Mac.
 - Testado em Macs do GitHub (Apple Silicon, máquina virtual) com celular simulado: programa instalado, autorização, prévia, cor, gravação, reconexão, app web e a imagem lida pela câmera do OBS como fazem o Meet e o Zoom. Na máquina virtual, sem GPU real, a saída pelo OBS ficou em 22 fps de 30. **Não testado:** Mac físico, Mac com Intel, celular real no Mac e a autorização da extensão feita à mão.
 
 ## Android
@@ -44,19 +47,17 @@ Esta versão foi testada em um Windows real de servidor, em máquina virtual sem
 - HLG de 10 bits exige Android 13 e hardware compatível. Nesse modo a prévia fica só no PC.
 - Não há Log nativo: o Android não tem API pública para isso, e o app não simula.
 - Temperatura é o nível informado pelo sistema, não graus.
-- USB exige depuração USB e `adb` no PC.
 
 ## iPhone
 
 - O iOS suspende a câmera fora do primeiro plano: o app precisa ficar aberto.
 - Sem Mac, a instalação depende de Sideloadly ou AltStore, com validade de 7 dias em conta gratuita.
-- Não há descoberta automática na rede: use QR, endereço ou cabo.
+- Não há descoberta automática na rede: use QR ou endereço.
 - Apple Log só nos modelos que o oferecem, com iOS 17. A estabilização óptica não é controlável.
 
 ## App web
 
 - H.264 de 8 bits, sem ISO, obturador, Kelvin ou foco manual: o Safari não libera esses controles. Zoom, lanterna, lente e resolução funcionam quando o navegador os oferece.
 - A tela precisa ficar aberta. O iPhone pode pedir a permissão da câmera de novo a cada abertura.
-- Só Wi-Fi; não funciona pelo cabo.
 - Um celular por vez.
 - Testado no Safari do macOS e do simulador de iPhone, com câmera simulada pelo Safari. **Não testado em iPhone real**, nem o ícone na tela de início.

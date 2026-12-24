@@ -13,12 +13,11 @@ Da próxima vez os dois se reconectam sozinhos.
 - **Android:** abra o app; o PC o encontra em segundos. Confira se os seis dígitos são iguais nas duas telas.
 - **iPhone:** digite em **Endereço manual** o endereço mostrado no app. O iOS não permite a descoberta automática.
 
-Prefira 5 GHz ou 6 GHz. Para 4K, use cabo.
+Prefira 5 GHz ou 6 GHz, sobretudo em 4K.
 
-## Cabo USB
+## Cabo e bateria
 
-- **Android:** ative **Opções do desenvolvedor > Depuração USB**, conecte o cabo e aceite o computador. É preciso ter o `adb` no PC (Android Platform Tools, no `PATH`).
-- **iPhone:** instale o *Dispositivos Apple* ou o iTunes, conecte e toque em **Confiar**.
+O cabo USB não transmite a imagem: a conexão é só por Wi-Fi. **Use com o celular carregando.** A câmera e a transmissão gastam muita bateria, principalmente em 4K. Um carregador de tomada rende mais que a porta USB do computador.
 
 ## App web
 
@@ -35,7 +34,7 @@ Funciona com H.264 de 8 bits e só com os controles que o navegador oferece. Com
 | Sintoma | Solução |
 |---|---|
 | QR lido, mas não conecta | **Conexões > Liberar no Windows** |
-| Redes de hotel ou empresa | Costumam isolar aparelhos: use cabo ou o roteador do celular |
+| Redes de hotel ou empresa | Costumam isolar aparelhos: use o roteador do celular |
 | Webcam não aparece no aplicativo | Feche e abra o aplicativo; se ele roda como administrador, **Liberar no Windows** |
-| Conexão "Instável" | Reduza o bitrate ou a resolução, ou use cabo |
+| Conexão "Instável" | Reduza o bitrate ou a resolução, ou chegue perto do roteador |
 | Imagem parou no iPhone | O app precisa ficar aberto na tela; use **Apagar tela** |
