@@ -696,7 +696,7 @@ impl Video {
         let without = |on: bool| if on { look.grade.clone() } else { Grade { lut_creative: None, ..look.grade.clone() } };
         let (output, monitor) = (without(look.monitor.lut_on_output), without(look.monitor.lut_on_preview));
         let geo = look.framing.geometry(w, h, rotation);
-        let gpu = |e: windows::core::Error| format!("GPU: {e}");
+        let gpu = |e: crate::gpu::Error| format!("GPU: {e}");
         r.upload(src, w, h, color.bits == 10).map_err(gpu)?;
         r.develop(Slot::Output, &output, &geo, color).map_err(gpu)?;
         let mut result = Ok(());

@@ -1422,6 +1422,7 @@ dependencies = [
 name = "fotograma-engine"
 version = "0.1.0"
 dependencies = [
+ "cc",
  "qrcode",
  "rcgen 0.13.2",
  "ring",

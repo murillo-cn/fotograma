@@ -123,7 +123,7 @@ impl Connection {
     /// The phone is always the TLS server, also when it dialled the PC, so
     /// pairing and certificate pinning work the same in both directions.
     pub fn over(sock: TcpStream, config: std::sync::Arc<rustls::ClientConfig>, pc_name: &str) -> Result<Self, String> {
-        sock.set_nodelay(true).map_err(|e| e.to_string())?;
+        let _ = sock.set_nodelay(true); // o túnel do cabo no macOS não é TCP
         sock.set_read_timeout(Some(Duration::from_secs(5))).map_err(|e| e.to_string())?;
         let name = rustls::pki_types::ServerName::try_from("fotograma.local").unwrap();
         let tls = rustls::ClientConnection::new(config, name).map_err(|e| e.to_string())?;

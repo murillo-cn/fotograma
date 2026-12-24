@@ -350,7 +350,7 @@ impl App {
 }
 
 fn record_dir(s: &Settings) -> PathBuf {
-    s.record_dir.clone().unwrap_or_else(|| std::env::var_os("USERPROFILE").map(PathBuf::from).unwrap_or_default().join("Videos").join("Fotograma"))
+    s.record_dir.clone().unwrap_or_else(|| crate::identity::videos_dir())
 }
 
 fn new_id() -> String {

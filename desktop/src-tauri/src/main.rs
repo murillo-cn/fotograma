@@ -1,25 +1,22 @@
-#![windows_subsystem = "windows"]
+#![cfg_attr(windows, windows_subsystem = "windows")]
 //! Casca do Fotograma: janela, bandeja, webcam virtual e ponte para o motor.
 
+#[cfg_attr(target_os = "macos", path = "vcam_mac.rs")]
 mod vcam;
 
 use std::sync::{Arc, OnceLock};
 
-use fotograma_core::{proto, rtc, web, App};
+use fotograma_core::App;
 use serde_json::{json, Value};
 use tauri::ipc::Response;
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Emitter, Manager, WindowEvent};
+use tauri::{AppHandle, Emitter, Manager, RunEvent, WindowEvent};
 
 static ENGINE: OnceLock<Result<Arc<App>, String>> = OnceLock::new();
 
 fn engine() -> Result<&'static Arc<App>, String> {
     ENGINE.get().ok_or("Iniciando")?.as_ref().map_err(Clone::clone)
-}
-
-fn camera_event(error: Option<String>) -> Value {
-    json!({ "event": "camera", "error": error, "system": vcam::system_registered() })
 }
 
 async fn blocking<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> Result<T, String> {
@@ -29,10 +26,7 @@ async fn blocking<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> 
 #[tauri::command]
 async fn call(command: String, args: Value) -> Result<Value, String> {
     blocking(move || match (command.as_str(), engine()) {
-        ("systemSetup", _) => {
-            vcam::run_elevated("--system-setup")?;
-            Ok(camera_event(None))
-        }
+        ("systemSetup", _) => vcam::setup(),
         // Sem motor a janela ainda abre e explica o motivo.
         ("snapshot", Err(e)) => Ok(json!({ "events": [{ "event": "fatal", "text": e }], "look": { "grade": fotograma_core::grade::Grade::default(),
             "framing": fotograma_core::grade::Framing::default(), "monitor": fotograma_core::engine::Monitor::default() }, "presets": [], "luts": [], "ui": {}, "recordDir": "" })),
@@ -54,19 +48,6 @@ async fn frame(after: u64) -> Result<Response, String> {
     }).await?
 }
 
-/// Libera a entrada de celulares no Firewall do Windows, em qualquer perfil de rede.
-fn firewall(add: bool) -> bool {
-    use std::os::windows::process::CommandExt;
-    let netsh = |args: &[&str]| std::process::Command::new("netsh").args(["advfirewall", "firewall"]).args(args).creation_flags(0x0800_0000).status().is_ok_and(|s| s.success());
-    let name = "name=Fotograma (celulares)";
-    netsh(&["delete", "rule", name]);
-    let ports = format!("localport={},{}", proto::LISTEN_PORT, web::PORT);
-    // Só a rede local: a porta nunca fica aberta para a internet.
-    let udp = format!("localport={}", rtc::PORT);
-    !add || [("protocol=TCP", &ports), ("protocol=UDP", &udp)].iter()
-        .all(|(p, ports)| netsh(&["add", "rule", name, "dir=in", "action=allow", p, ports, "profile=any", "remoteip=localsubnet"]))
-}
-
 fn show_main(app: &AppHandle) {
     if let Some(w) = app.get_webview_window("main") {
         let _ = (w.show(), w.unminimize(), w.set_focus());
@@ -74,24 +55,13 @@ fn show_main(app: &AppHandle) {
 }
 
 fn main() {
-    match std::env::args().nth(1).as_deref() {
-        Some("--system-setup") => std::process::exit(if vcam::install(true).is_ok() && firewall(true) { 0 } else { 2 }),
-        Some("--system-remove") => {
-            vcam::uninstall(true);
-            firewall(false);
-            return;
-        }
-        Some("--uninstall") => {
-            vcam::uninstall(false);
-            if vcam::system_registered() {
-                let _ = vcam::run_elevated("--system-remove");
-            }
-            return;
-        }
-        _ => {}
+    if vcam::handle_args() {
+        return;
     }
+    #[allow(unused_mut)]
     let mut context = tauri::generate_context!();
     // FOTOGRAMA_DEPURAR=porta abre a janela para inspeção pelo DevTools; é o que tests/janela.cjs usa.
+    #[cfg(windows)]
     if let Some(port) = std::env::var("FOTOGRAMA_DEPURAR").ok().and_then(|p| p.parse::<u16>().ok()) {
         for w in &mut context.config_mut().app.windows {
             w.additional_browser_args = Some(format!("--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --remote-debugging-port={port}"));
@@ -101,7 +71,7 @@ fn main() {
         .plugin(tauri_plugin_single_instance::init(|app, _, _| show_main(app)))
         .invoke_handler(tauri::generate_handler![call, frame])
         .setup(|app| {
-            let camera = camera_event(vcam::install(false).err());
+            let camera = vcam::start();
             let handle = app.handle().clone();
             // FOTOGRAMA_LOG=arquivo registra os eventos do motor, para diagnóstico.
             let log = std::env::var_os("FOTOGRAMA_LOG").and_then(|p| std::fs::OpenOptions::new().create(true).append(true).open(p).ok()).map(std::sync::Mutex::new);
@@ -116,6 +86,8 @@ fn main() {
                 a.remember(camera);
             }
             let _ = ENGINE.set(started);
+            #[cfg(target_os = "macos")]
+            vcam::watch(app.handle().clone());
 
             // Fechar a janela mantém a webcam ligada na bandeja: uma chamada nunca perde a imagem.
             let open = MenuItem::with_id(app, "open", "Abrir o Fotograma", true, None::<&str>)?;
@@ -127,13 +99,7 @@ fn main() {
                 .show_menu_on_left_click(false)
                 .on_menu_event(|app, event| match event.id.as_ref() {
                     "open" => show_main(app),
-                    "quit" => {
-                        if let Ok(e) = engine() {
-                            let _ = e.call("recordStop", Value::Null); // fecha o arquivo antes de sair
-                            e.save();
-                        }
-                        app.exit(0)
-                    }
+                    "quit" => app.exit(0),
                     _ => {}
                 })
                 .on_tray_icon_event(|tray, event| {
@@ -150,6 +116,18 @@ fn main() {
                 let _ = window.hide();
             }
         })
-        .run(context)
-        .expect("O Fotograma não conseguiu iniciar");
+        .build(context)
+        .expect("O Fotograma não conseguiu iniciar")
+        .run(|_app, event| match event {
+            RunEvent::Exit => {
+                if let Ok(e) = engine() {
+                    let _ = e.call("recordStop", Value::Null); // fecha o arquivo antes de sair
+                    e.save();
+                }
+            }
+            // Clique no ícone do Dock com a janela fechada.
+            #[cfg(target_os = "macos")]
+            RunEvent::Reopen { .. } => show_main(_app),
+            _ => {}
+        });
 }

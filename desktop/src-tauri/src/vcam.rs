@@ -6,6 +6,8 @@
 
 use std::path::PathBuf;
 
+use fotograma_core::{proto, rtc, web};
+use serde_json::{json, Value};
 use windows::core::{w, HSTRING, PCWSTR};
 use windows::Win32::Foundation::CloseHandle;
 use windows::Win32::System::Registry::*;
@@ -110,4 +112,53 @@ pub fn run_elevated(arg: &str) -> Result<(), String> {
         let _ = CloseHandle(info.hProcess);
         if code == 0 { Ok(()) } else { Err(format!("A etapa de administrador falhou (código {code})")) }
     }
+}
+
+fn event(error: Option<String>) -> Value {
+    json!({ "event": "camera", "error": error, "system": system_registered() })
+}
+
+/// Registra a webcam para este usuário; roda a cada abertura do programa.
+pub fn start() -> Value {
+    event(install(false).err())
+}
+
+/// Botão "Liberar no Windows".
+pub fn setup() -> Result<Value, String> {
+    run_elevated("--system-setup")?;
+    Ok(event(None))
+}
+
+/// Modos usados pelo instalador e pela elevação. `true` = já terminou.
+pub fn handle_args() -> bool {
+    match std::env::args().nth(1).as_deref() {
+        Some("--system-setup") => std::process::exit(if install(true).is_ok() && firewall(true) { 0 } else { 2 }),
+        Some("--system-remove") => {
+            uninstall(true);
+            firewall(false);
+            return true;
+        }
+        Some("--uninstall") => {
+            uninstall(false);
+            if system_registered() {
+                let _ = run_elevated("--system-remove");
+            }
+            return true;
+        }
+        _ => {}
+    }
+    false
+}
+
+/// Libera a entrada de celulares no Firewall do Windows, em qualquer perfil de rede.
+fn firewall(add: bool) -> bool {
+    use std::os::windows::process::CommandExt;
+    let netsh = |args: &[&str]| std::process::Command::new("netsh").args(["advfirewall", "firewall"]).args(args).creation_flags(0x0800_0000).status().is_ok_and(|s| s.success());
+    let name = "name=Fotograma (celulares)";
+    netsh(&["delete", "rule", name]);
+    let ports = format!("localport={},{}", proto::LISTEN_PORT, web::PORT);
+    // Só a rede local: a porta nunca fica aberta para a internet.
+    let udp = format!("localport={}", rtc::PORT);
+    !add || [("protocol=TCP", &ports), ("protocol=UDP", &udp)].iter()
+        .all(|(p, ports)| netsh(&["add", "rule", name, "dir=in", "action=allow", p, ports, "profile=any", "remoteip=localsubnet"]))
 }

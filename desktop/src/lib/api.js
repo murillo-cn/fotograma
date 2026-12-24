@@ -1,5 +1,6 @@
 // Fala com o motor: IPC do Tauri no app, ou a ponte HTTP no desenvolvimento.
 const tauri = "__TAURI_INTERNALS__" in window;
+export const PC = /Mac/.test(navigator.userAgent) ? "Mac" : "PC";
 const core = tauri ? import("@tauri-apps/api/core") : null;
 
 export async function call(command, args = {}) {

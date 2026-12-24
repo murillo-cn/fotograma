@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Valida o pipeline de imagem comparando pixels do motor real com valores esperados."""
 import json, os, struct, subprocess, sys, tempfile
-CLI = sys.argv[1]; RUN = ["wine"] if os.name != "nt" else []
+CLI = sys.argv[1]; WINE = sys.platform == "linux"; RUN = ["wine"] if WINE else []
 tmp = tempfile.mkdtemp(); W, H = 64, 48; fails = 0; n = 0
 
 def yuv(rgb, bits=8, kr=.2126, kb=.0722):
@@ -19,7 +19,7 @@ def frame(fn, bits=8, k=(.2126, .0722)):
     return bytes(int(round(v)) for v in ys+uvs)
 
 engine = subprocess.Popen(RUN+[CLI, "render"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
-wpath = lambda p: p if os.name == "nt" else "Z:"+p
+wpath = lambda p: "Z:"+p if WINE else p
 def render(data, look, bits=8, transfer="sdr"):
     i, o = os.path.join(tmp, "i"), os.path.join(tmp, "o"); open(i, "wb").write(data)
     engine.stdin.write(json.dumps([wpath(i), W, H, bits, transfer, look, wpath(o)])+"\n"); engine.stdin.flush()

@@ -133,6 +133,14 @@
       {:else}<p class="meta">{ev.disconnected ? ev.disconnected.reason + "." : ""} Procurando na rede e no cabo…</p>{/if}
       <div class="acts"><button class="btn" class:main={!connected} onclick={() => (pairing = true)}>{connected ? "Conexões" : "Conectar celular"}</button>{#if !connected}<button class="text" onclick={toggleTest}>{testing ? "Parar teste" : "Imagem de teste"}</button>{/if}</div>
     </div>
+    {#if ev.camera?.mac && (!ev.camera.ready || ev.camera.state > 2)}<div class="block">
+      <h2>Webcam</h2>
+      {#if ev.camera.state === 3}<p class="meta">Falta a permissão de câmera para o Fotograma, em Ajustes do Sistema.</p>
+      {:else if ev.camera.ready}<p class="meta">O macOS recusou a câmera do OBS. Feche o OBS e reabra o Fotograma.</p>
+      {:else if ev.camera.obs}<p class="meta">Clique abaixo e autorize a extensão de câmera do OBS quando o macOS pedir, em Ajustes do Sistema, Geral, Itens de Início e Extensões. É uma vez só; depois feche o OBS.</p>
+      {:else}<p class="meta">No Mac, a imagem chega ao Meet e ao Zoom pela câmera do OBS, que é gratuito. Instale na pasta Aplicativos e volte aqui.</p>{/if}
+      <div class="acts"><button class="btn" onclick={attempt(() => call("systemSetup"))}>{ev.camera.ready ? "Abrir Ajustes" : ev.camera.obs ? "Ativar câmera" : "Baixar o OBS"}</button></div>
+    </div>{/if}
     <div class="block grow">
       <h2>Presets</h2>
       <ul>{#each presets as p (p.id)}<li class:on={applied === p.id}><button class="name" onclick={() => applyPreset(p)}>{p.name}</button>{#if p.device}<span class="tag">deste celular</span>{/if}

@@ -27,7 +27,24 @@ pub struct Phone {
 }
 
 pub fn data_dir() -> PathBuf {
+    #[cfg(target_os = "macos")]
+    let base = home().join("Library/Application Support");
+    #[cfg(not(target_os = "macos"))]
     let base = std::env::var_os("APPDATA").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("."));
+    base.join("Fotograma")
+}
+
+#[cfg(target_os = "macos")]
+fn home() -> PathBuf {
+    std::env::var_os("HOME").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("."))
+}
+
+/// Pasta de gravação, até a pessoa escolher outra.
+pub fn videos_dir() -> PathBuf {
+    #[cfg(target_os = "macos")]
+    let base = home().join("Movies");
+    #[cfg(not(target_os = "macos"))]
+    let base = std::env::var_os("USERPROFILE").map(PathBuf::from).unwrap_or_default().join("Videos");
     base.join("Fotograma")
 }
 
@@ -58,7 +75,12 @@ pub fn web_token() -> Result<String, String> {
 }
 
 pub fn computer_name() -> String {
-    std::env::var("COMPUTERNAME").unwrap_or_else(|_| "PC".into())
+    #[cfg(target_os = "macos")]
+    let name = std::process::Command::new("/usr/sbin/scutil").args(["--get", "ComputerName"]).output().ok()
+        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).filter(|n| !n.is_empty()).unwrap_or_else(|| "Mac".into());
+    #[cfg(not(target_os = "macos"))]
+    let name = std::env::var("COMPUTERNAME").unwrap_or_else(|_| "PC".into());
+    name
 }
 
 impl Identity {

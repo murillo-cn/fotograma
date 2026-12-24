@@ -12,11 +12,20 @@ fn adb_path() -> Option<PathBuf> {
     if let Some(d) = std::env::current_exe().ok().and_then(|e| e.parent().map(|p| p.to_path_buf())) {
         dirs.extend([d.join("adb"), d]);
     }
+    #[cfg(windows)]
     if let Some(d) = std::env::var_os("LOCALAPPDATA") {
         dirs.push(PathBuf::from(d).join(r"Android\Sdk\platform-tools"));
     }
+    // Um app aberto pelo Finder não herda o PATH do Terminal.
+    #[cfg(target_os = "macos")]
+    {
+        if let Some(d) = std::env::var_os("HOME") {
+            dirs.push(PathBuf::from(d).join("Library/Android/sdk/platform-tools"));
+        }
+        dirs.extend(["/opt/homebrew/bin", "/usr/local/bin"].map(PathBuf::from));
+    }
     dirs.extend(std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()));
-    dirs.into_iter().map(|d| d.join("adb.exe")).find(|p| p.is_file())
+    dirs.into_iter().map(|d| d.join(if cfg!(windows) { "adb.exe" } else { "adb" })).find(|p| p.is_file())
 }
 
 #[derive(Debug, Default)]
@@ -28,10 +37,12 @@ pub struct Android {
 }
 
 pub fn android(port: u16) -> Android {
-    use std::os::windows::process::CommandExt;
     let Some(adb) = adb_path() else { return Android::default() };
     let run = |args: &[&str]| -> Option<String> {
-        let out = Command::new(&adb).args(args).creation_flags(0x0800_0000).output().ok()?;
+        let mut c = Command::new(&adb);
+        #[cfg(windows)]
+        std::os::windows::process::CommandExt::creation_flags(&mut c, 0x0800_0000);
+        let out = c.args(args).output().ok()?;
         out.status.success().then(|| String::from_utf8_lossy(&out.stdout).into_owned())
     };
     let mut found = Android { installed: true, ..Default::default() };
@@ -64,8 +75,6 @@ fn parse_devices(text: &str) -> Vec<(String, String)> {
         .collect()
 }
 
-const USBMUX: ([u8; 4], u16) = ([127, 0, 0, 1], 27015);
-
 fn exchange(sock: &mut TcpStream, body: &str) -> std::io::Result<String> {
     let plist = format!("<?xml version=\"1.0\" encoding=\"UTF-8\"?><plist version=\"1.0\"><dict><key>ClientVersionString</key><string>fotograma</string><key>ProgName</key><string>fotograma</string>{body}</dict></plist>");
     let mut msg = Vec::new();
@@ -92,14 +101,25 @@ fn integers(plist: &str, key: &str) -> Vec<u32> {
         .collect()
 }
 
-/// Túneis já abertos até o app em cada iPhone no cabo.
-pub fn iphones(port: u16) -> Vec<TcpStream> {
-    iphones_at(USBMUX.into(), port)
+#[cfg(not(target_os = "macos"))]
+fn usbmux() -> std::io::Result<TcpStream> {
+    TcpStream::connect_timeout(&([127, 0, 0, 1], 27015).into(), Duration::from_millis(200))
 }
 
-fn iphones_at(mux: std::net::SocketAddr, port: u16) -> Vec<TcpStream> {
+/// No macOS o usbmuxd já vem no sistema, em um soquete local; o descritor serve às mesmas chamadas de leitura e escrita.
+#[cfg(target_os = "macos")]
+fn usbmux() -> std::io::Result<TcpStream> {
+    Ok(TcpStream::from(std::os::fd::OwnedFd::from(std::os::unix::net::UnixStream::connect("/var/run/usbmuxd")?)))
+}
+
+/// Túneis já abertos até o app em cada iPhone no cabo.
+pub fn iphones(port: u16) -> Vec<TcpStream> {
+    iphones_at(usbmux, port)
+}
+
+fn iphones_at(mux: impl Fn() -> std::io::Result<TcpStream>, port: u16) -> Vec<TcpStream> {
     let open = || -> std::io::Result<TcpStream> {
-        let s = TcpStream::connect_timeout(&mux, Duration::from_millis(200))?;
+        let s = mux()?;
         s.set_read_timeout(Some(Duration::from_secs(2)))?;
         Ok(s)
     };
@@ -149,7 +169,7 @@ mod tests {
                 s.write_all(&m).unwrap();
             }
         });
-        let mut tunnels = iphones_at(addr, 47800);
+        let mut tunnels = iphones_at(|| TcpStream::connect(addr), 47800);
         assert_eq!(tunnels.len(), 1);
         let mut b = [0u8; 3];
         tunnels[0].read_exact(&mut b).unwrap();

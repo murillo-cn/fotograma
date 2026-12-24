@@ -62,7 +62,7 @@ fn render_one(r: &mut Renderer, a: &Value) -> Result<Value, String> {
             r.upload(Source::Memory(&data), w, h, ten)?;
             r.develop(Slot::Output, &grade, &geo, color)?;
             r.read(Slot::Output, None, Dest::Camera, geo.width, geo.height, &mut out)
-        })().map_err(|e: windows::core::Error| e.to_string())?;
+        })().map_err(|e: fotograma_core::gpu::Error| e.to_string())?;
     }
     let ms = started.elapsed().as_secs_f64() * 1000.0 / n as f64;
     std::fs::write(text(6)?, out).map_err(|e| e.to_string())?;

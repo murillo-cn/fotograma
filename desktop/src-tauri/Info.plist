@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>NSCameraUsageDescription</key>
+  <string>Para enviar a imagem do celular à câmera virtual do OBS. O Fotograma não usa a câmera do Mac.</string>
+  <key>NSLocalNetworkUsageDescription</key>
+  <string>Para receber o vídeo do celular pela sua rede Wi-Fi.</string>
+  <key>CFBundleDevelopmentRegion</key>
+  <string>pt-BR</string>
+</dict>
+</plist>
